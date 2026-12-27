@@ -139,6 +139,17 @@ A proof that `headers` refuses fails `exercise` with the `headers` code (1 to 15
 Events (topic is the name, then the put id; data is a map):
 `written{writer, strike, sats}`, `cancelled{}`, `bought{holder, height}`, `exercised{holder, txid, vout, height}`, `reclaim_started{reclaim_at}`, `reclaimed{writer}`. Credits: topic `["credited", who]` data `{amount}`, topic `["withdrawn", who]` data `{amount}`.
 
+## Measured costs (testnet, `scripts/measure.sh`, 2026-12-27T20:48:27Z)
+
+The limit is 400,000,000 instructions per transaction. Headers are real mainnet headers; the batch of 24 crosses a retarget.
+
+| call | instructions | fee in XLM | transaction |
+|---|---|---|---|
+| submit, 1 header | 1,271,700 | 0.0006 | `5ddfd4102532732de5d327f9dd8520c155adbc21f9607424ac931fb85c9f08c2` |
+| submit, 6 headers | 2,473,373 | 0.2137 | `6c9ad9c9bacc172bbe5f1ffacfdab069b08e7d55b610a440df8e73989a55cab3` |
+| submit, 24 headers | 5,086,862 | 0.2141 | `5bb0d0f081b45953018f9d87526f36d87d95718d2fe22a5072aaba8f0ad5711d` |
+| exercise (branch of 12) | 3,035,145 | 0.0331 | `20f77b716ead661d0bec52b1a718c5feda146169611b6c060b328c604ebb8ba9` |
+
 ## deployments/testnet.json
 
 ```json
