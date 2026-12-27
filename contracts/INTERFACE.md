@@ -124,7 +124,7 @@ Errors (`puts`, numbered from 101 so they never collide with `headers` codes):
 | 108 | SaleClosed | 119 | ReclaimNotStarted |
 | 109 | StaleTip | 120 | ChallengeOpen |
 | 110 | ExpiryTooSoon | 121 | NothingToWithdraw |
-| 111 | ExpiryTooFar | | |
+| 111 | ExpiryTooFar | 122 | BadConfig (constructor) |
 
 A proof that `headers` refuses fails `exercise` with the `headers` code (1 to 15).
 

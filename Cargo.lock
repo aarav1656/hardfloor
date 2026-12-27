@@ -1491,6 +1491,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "puts"
+version = "0.1.0"
+dependencies = [
+ "headers",
+ "proptest",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "quick-error"
 version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
