@@ -1,6 +1,6 @@
 """Loads the built app at one width over CDP and fails on console errors, sideways scroll or hidden sections.
 
-Run through e2e/run.sh. E2E_TXID is a real mainnet txid for the proof step.
+Run through e2e/run.sh.
 """
 import base64
 import json
@@ -10,7 +10,6 @@ import time
 URL = os.environ.get("E2E_URL", "http://localhost:4178")
 WIDTH = int(os.environ.get("E2E_WIDTH", "1200"))
 SHOTS = os.environ.get("E2E_SHOTS", "/tmp/hf-shots")
-TXID = os.environ.get("E2E_TXID", "5db6db41530d213aafea5f5292833c31481279cb4d01c7393276a5eeda7821f0")
 errors = []
 
 
@@ -62,14 +61,6 @@ def check(name):
     print("checked", name, WIDTH)
 
 
-def fill(selector, value):
-    js(
-        "(() => { const i = document.querySelector(" + json.dumps(selector) + ");"
-        " Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, " + json.dumps(value) + ");"
-        " i.dispatchEvent(new Event('input', { bubbles: true })); })()"
-    )
-
-
 new_tab("about:blank")
 for domain in ("Runtime", "Log", "Page"):
     cdp(domain + ".enable")
@@ -80,14 +71,10 @@ cdp("Page.navigate", url=URL + "/")
 wait("/\\d{3},\\d{3}/.test(document.querySelector('.height')?.textContent ?? '')")
 check("overview")
 
-js("location.hash = '#/puts'")
-wait("!!document.querySelector('#txid')")
-fill("#txid", TXID)
-js("document.querySelector('#txid').form.requestSubmit()")
-wait("!!document.querySelector('.success, .failure')")
-if not js("!!document.querySelector('.success')"):
-    errors.append("proof failed: " + js("document.querySelector('.failure').textContent"))
-check("puts-proof")
+for page, ready in (("try", "!!document.querySelector('.run li')"), ("puts", "/All puts|deployments/.test(document.querySelector('main').innerText)")):
+    js(f"location.hash = '#/{page}'")
+    wait(ready)
+    check(page)
 
 for e in errors:
     print("FAIL", e)

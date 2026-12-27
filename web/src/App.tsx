@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Overview } from './pages/Overview.tsx';
 import { Puts } from './pages/Puts.tsx';
+import { TryIt } from './pages/TryIt.tsx';
 
 const PAGES = [
   { path: '#/', label: 'Overview', page: Overview },
+  { path: '#/try', label: 'Try it', page: TryIt },
   { path: '#/puts', label: 'Puts', page: Puts },
 ];
 

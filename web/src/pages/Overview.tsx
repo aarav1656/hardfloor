@@ -10,6 +10,12 @@ export function Overview() {
         contract pays you that price in USDC. If it does not fall, keep your coins.
       </p>
 
+      <p className="row">
+        <a className="cta" href="#/try">
+          Run a whole put on testnet
+        </a>
+      </p>
+
       <figure className="scene" aria-label="How a put is used">
         <div className="sky">
           <p className="height-label">Bitcoin mainnet, block</p>

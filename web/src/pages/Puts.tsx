@@ -1,76 +1,327 @@
-import { type FormEvent, useState } from 'react';
-import { scriptToAddress, toHex } from '../lib/btc.ts';
-import { SOURCES, evidenceFor } from '../lib/sources.ts';
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import type { Deployment } from '../config.ts';
+import { DEPLOYMENT } from '../deployment.ts';
+import { addressToScript, buildEvidence, displayHash, payingOutput, scriptToAddress } from '../lib/btc.ts';
+import { type Signer, invoke, trust } from '../lib/chain.ts';
+import { addressGate } from '../lib/gate.ts';
+import {
+  type Put, STATUS, addr, cashAsset, contractTip, exerciseArgs, getPut, i128, listPuts, money, relay, u32, u64, units, writeArgs,
+} from '../lib/puts.ts';
+import { blockHash, evidenceFor, tipHeight } from '../lib/sources.ts';
+import { connectWallet } from '../lib/wallet.ts';
+import { NOT_DEPLOYED, TxLink, errorText, short } from '../ui.tsx';
 
-type Result = Awaited<ReturnType<typeof evidenceFor>>;
+type Chain = {
+  contract: { height: number; hash: string; time: number };
+  publicTip: number;
+  publicHash: string;
+};
+
+async function readChain(d: Deployment): Promise<Chain> {
+  const [contract, publicTip] = await Promise.all([contractTip(d.headers.id), tipHeight()]);
+  return { contract, publicTip, publicHash: await blockHash(contract.height) };
+}
+
+type Act = (label: string, job: (note: (t: string) => void) => Promise<string | void>) => void;
 
 export function Puts() {
-  const [txid, setTxid] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<Result | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  async function check(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    setResult(null);
-    try {
-      setResult(await evidenceFor(txid));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    }
-    setBusy(false);
+  if (!DEPLOYMENT) {
+    return (
+      <>
+        <h1>Puts</h1>
+        <p className="failure">{NOT_DEPLOYED}</p>
+      </>
+    );
   }
+  return <Desk d={DEPLOYMENT} />;
+}
+
+function Desk({ d }: { d: Deployment }) {
+  const [signer, setSigner] = useState<Signer | null>(null);
+  const [puts, setPuts] = useState<Put[] | null>(null);
+  const [chain, setChain] = useState<Chain | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [log, setLog] = useState<{ ok: boolean; text: string; hash?: string } | null>(null);
+  const [readError, setReadError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      const [p, c] = await Promise.all([listPuts(d.puts.id), readChain(d)]);
+      setPuts(p);
+      setChain(c);
+      setReadError(null);
+    } catch (err) {
+      setReadError(errorText(err));
+    }
+  }, [d]);
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  const act: Act = async (label, job) => {
+    setBusy(label);
+    setLog(null);
+    try {
+      const hash = await job(setBusy);
+      setLog({ ok: true, text: `${label}: done.`, hash: hash || undefined });
+    } catch (err) {
+      setLog({ ok: false, text: `${label}: ${errorText(err)}` });
+    }
+    setBusy(null);
+    refresh();
+  };
 
   return (
     <>
       <h1>Puts</h1>
       <section className="card">
-        <h2>Prove a Bitcoin payment</h2>
-        <p>
-          Paste a mainnet txid. Your browser fetches the block from {SOURCES.map((s) => s.name).join(' and ')}, builds the
-          Merkle branch and checks it against the block header.
-        </p>
-        <form onSubmit={check}>
-          <label htmlFor="txid">Bitcoin txid</label>
-          <div className="row">
-            <input id="txid" value={txid} onChange={(e) => setTxid(e.target.value)} spellCheck={false} autoComplete="off" required />
-            <button disabled={busy}>{busy ? 'Checking' : 'Build proof'}</button>
-          </div>
-        </form>
-        {error && (
-          <p className="failure" role="alert">
-            {error}
+        <h2>Account and Bitcoin headers</h2>
+        <div className="row">
+          {signer ? (
+            <span className="mono">{short(signer.address)}</span>
+          ) : (
+            <button onClick={() => act('Connect wallet', async () => setSigner(await connectWallet()))} disabled={!!busy}>
+              Connect wallet
+            </button>
+          )}
+          {signer && (
+            <button className="plain" disabled={!!busy} onClick={() => act('USDC trustline', async () => (await trust(signer, cashAsset(d))).hash)}>
+              Add USDC trustline
+            </button>
+          )}
+          {signer && (
+            <button className="plain" disabled={!!busy} onClick={() => act('Withdraw credit', async () => (await invoke(signer, d.puts.id, 'withdraw', [addr(signer.address)])).hash)}>
+              Withdraw credit
+            </button>
+          )}
+          <button
+            disabled={!signer || !!busy}
+            onClick={() => act('Relay headers', async (note) => (await relay(signer!, d.headers.id, note)).hashes.at(-1))}
+          >
+            Relay headers
+          </button>
+        </div>
+        {chain && (
+          <dl className="facts">
+            <dt>Bitcoin tip, public sources</dt>
+            <dd>{chain.publicTip}</dd>
+            <dt>Tip the contract holds</dt>
+            <dd>
+              {chain.contract.height} ({chain.publicTip - chain.contract.height} blocks behind)
+              {chain.contract.hash !== chain.publicHash && ' on a different block from the public sources'}
+            </dd>
+          </dl>
+        )}
+        {!signer && <p>Connect a testnet wallet to write, buy, exercise or relay. Reading needs no wallet.</p>}
+      </section>
+
+      <div aria-live="polite">
+        {busy && <p className="working">{busy}...</p>}
+        {log && (
+          <p className={log.ok ? 'success' : 'failure'}>
+            {log.text} {log.hash && <TxLink hash={log.hash} />}
           </p>
         )}
-        {result && (
-          <div role="status">
-            <p className="success">The payment is in block {result.height.toLocaleString('en-US')}. The proof checks out here.</p>
-            <dl className="facts">
-              <dt>Block hash</dt>
-              <dd>{result.header.hash}</dd>
-              <dt>Position in block</dt>
-              <dd>{result.pos}</dd>
-              <dt>Branch length</dt>
-              <dd>{result.branch.length} hashes</dd>
-              <dt>Bytes sent to the contract</dt>
-              <dd>{result.tx.stripped.length} (transaction without witness data)</dd>
-              <dt>Pays</dt>
-              <dd>
-                <ul>
-                  {result.tx.outputs.slice(0, 8).map((o, i) => (
-                    <li key={i}>
-                      {o.sats.toLocaleString('en-US')} sats to {scriptToAddress(o.script) ?? `script ${toHex(o.script)}`}
-                    </li>
-                  ))}
-                  {result.tx.outputs.length > 8 && <li>and more outputs</li>}
-                </ul>
-              </dd>
-            </dl>
-          </div>
-        )}
+        {readError && <p className="failure">{readError}</p>}
+      </div>
+
+      <section className="card">
+        <h2>All puts</h2>
+        {!puts && !readError && <p>Reading the contract...</p>}
+        {puts?.length === 0 && <p>No put has been written yet.</p>}
+        {puts?.map((p) => (
+          <PutRow key={String(p.id)} p={p} d={d} chain={chain} signer={signer} busy={!!busy} act={act} />
+        ))}
       </section>
+
+      <WriteForm d={d} chain={chain} signer={signer} busy={!!busy} act={act} />
     </>
+  );
+}
+
+function PutRow({ p, d, chain, signer, busy, act }: { p: Put; d: Deployment; chain: Chain | null; signer: Signer | null; busy: boolean; act: Act }) {
+  const status = STATUS[p.status];
+  const me = signer?.address;
+  const [txid, setTxid] = useState('');
+  const send = (fn: string, args: Parameters<typeof invoke>[3]) => async () => (await invoke(signer!, d.puts.id, fn, args)).hash;
+
+  async function exercise(e: FormEvent) {
+    e.preventDefault();
+    act(`Exercise put ${p.id}`, async (note) => {
+      note('Building the proof');
+      const ev = await evidenceFor(txid);
+      if (payingOutput(ev.tx, p.btc_script, p.sats) < 0) throw new Error('No output of that transaction pays enough to the address of this put.');
+      if (ev.height <= p.bought_height) throw new Error('That payment was mined before the put was bought.');
+      if (ev.height > p.expiry_height) throw new Error('That payment was mined after the last block of the put.');
+      const need = ev.height + d.puts.min_conf - 1;
+      const tip = await tipHeight();
+      if (tip < need) throw new Error(`The payment needs ${need - tip} more blocks before it can be proven.`);
+      await relay(signer!, d.headers.id, note, tip);
+      note('Sending the proof');
+      return (await invoke(signer!, d.puts.id, 'exercise', exerciseArgs(p.id, ev, ev.height))).hash;
+    });
+  }
+
+  return (
+    <article className="put">
+      <h3>
+        Put {String(p.id)} <span className="chip">{status}</span>
+      </h3>
+      <p>
+        Right to sell {p.sats.toLocaleString('en-US')} sats for <strong>{money(p.strike)}</strong>, premium {money(p.premium)}. Last block{' '}
+        {p.expiry_height}.
+      </p>
+      <p className="mono">
+        writer {short(p.writer)}
+        {p.holder && ` holder ${short(p.holder)}`}
+      </p>
+
+      <div className="row">
+        {status === 'Open' && me === p.writer && (
+          <button className="plain" disabled={busy} onClick={() => act(`Cancel put ${p.id}`, send('cancel', [u64(p.id)]))}>
+            Cancel and take back the strike
+          </button>
+        )}
+        {status === 'Open' && signer && me !== p.writer && (
+          <button disabled={busy} onClick={() => act(`Buy put ${p.id}`, send('buy', [u64(p.id), addr(signer.address)]))}>
+            Buy for {money(p.premium)}
+          </button>
+        )}
+        {status === 'Sold' && chain && chain.publicTip >= p.expiry_height + d.puts.min_conf && !p.reclaim_at && (
+          <button className="plain" disabled={busy || !signer} onClick={() => act(`Start reclaim of put ${p.id}`, send('start_reclaim', [u64(p.id)]))}>
+            Start reclaim
+          </button>
+        )}
+        {status === 'Sold' && p.reclaim_at > 0n && (
+          <button className="plain" disabled={busy || !signer} onClick={() => act(`Reclaim put ${p.id}`, send('reclaim', [u64(p.id)]))}>
+            Reclaim after {new Date(Number(p.reclaim_at) * 1000).toLocaleString()}
+          </button>
+        )}
+      </div>
+
+      {status === 'Sold' && <PayPanel p={p} d={d} chain={chain} signer={signer} />}
+      {status === 'Sold' && (
+        <form onSubmit={exercise}>
+          <label htmlFor={`tx${p.id}`}>Bitcoin txid of the payment</label>
+          <div className="row">
+            <input id={`tx${p.id}`} value={txid} onChange={(e) => setTxid(e.target.value)} spellCheck={false} autoComplete="off" required />
+            <button disabled={busy || !signer}>Prove and pay the holder</button>
+          </div>
+        </form>
+      )}
+    </article>
+  );
+}
+
+/** The only place a Bitcoin address to pay appears. */
+function PayPanel({ p, d, chain, signer }: { p: Put; d: Deployment; chain: Chain | null; signer: Signer | null }) {
+  const [shown, setShown] = useState<{ address: string; lastSafeBlock: number; blocksLeft: number } | null>(null);
+  const [reasons, setReasons] = useState<string[]>([]);
+  const me = signer?.address;
+  useEffect(() => setShown(null), [chain, me]);
+
+  async function reveal() {
+    setShown(null);
+    try {
+      // read again at the moment of showing: a cached tip could be an hour old
+      const [fresh, now] = await Promise.all([readChain(d), getPut(d.puts.id, p.id)]);
+      const gate = addressGate({
+        sold: STATUS[now.status] === 'Sold',
+        isHolder: !!me && now.holder === me,
+        expiryHeight: now.expiry_height,
+        now: Math.floor(Date.now() / 1000),
+        maxTipAge: d.puts.max_tip_age_secs,
+        contractTip: fresh.contract,
+        publicTip: fresh.publicTip,
+        publicHashAtContractTip: fresh.publicHash,
+      });
+      setReasons(gate.reasons);
+      const address = scriptToAddress(now.btc_script);
+      if (gate.show && address) setShown({ address, lastSafeBlock: gate.lastSafeBlock, blocksLeft: gate.blocksLeft });
+    } catch (err) {
+      setReasons([errorText(err)]);
+    }
+  }
+
+  return (
+    <div className="pay">
+      <p>
+        <strong>Before you pay:</strong> a Bitcoin payment cannot be undone, and the USDC arrives only after it is mined and proven. A
+        payment mined after block {p.expiry_height} is lost to you.
+      </p>
+      <button className="plain" onClick={reveal}>
+        Check and show the address to pay
+      </button>
+      {reasons.map((r) => (
+        <p key={r} className="failure">
+          {r}
+        </p>
+      ))}
+      {shown && (
+        <dl className="facts" role="status">
+          <dt>Send at least</dt>
+          <dd>{p.sats.toLocaleString('en-US')} sats, in one output</dd>
+          <dt>To</dt>
+          <dd className="address">{shown.address}</dd>
+          <dt>Last safe block</dt>
+          <dd>
+            {shown.lastSafeBlock} ({shown.blocksLeft} blocks left, about {Math.round(shown.blocksLeft / 6)} hours)
+          </dd>
+        </dl>
+      )}
+    </div>
+  );
+}
+
+function WriteForm({ d, chain, signer, busy, act }: { d: Deployment; chain: Chain | null; signer: Signer | null; busy: boolean; act: Act }) {
+  const [f, setF] = useState({ sats: '100000', strike: '1', premium: '0.1', address: '', blocks: '144', hours: '12' });
+  const field = (key: keyof typeof f, label: string, mode: 'numeric' | 'decimal' | 'text' = 'numeric') => (
+    <div>
+      <label htmlFor={key}>{label}</label>
+      <input id={key} inputMode={mode} value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} spellCheck={false} autoComplete="off" required />
+    </div>
+  );
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    act('Write put', async () => {
+      const script = addressToScript(f.address);
+      const tip = await contractTip(d.headers.id);
+      const blocks = Number(f.blocks);
+      const hours = Number(f.hours);
+      if (!/^\d+$/.test(f.sats) || !/^\d+$/.test(f.blocks) || !(hours > 0)) throw new Error('Sats and blocks are whole numbers, hours is above zero.');
+      return (
+        await invoke(
+          signer!,
+          d.puts.id,
+          'write',
+          writeArgs({
+            writer: signer!.address,
+            sats: BigInt(f.sats),
+            strike: units(f.strike),
+            premium: units(f.premium),
+            script,
+            sellBy: Math.floor(Date.now() / 1000 + hours * 3600),
+            expiryHeight: tip.height + blocks,
+          }),
+        )
+      ).hash;
+    });
+  }
+
+  return (
+    <section className="card">
+      <h2>Write a put</h2>
+      <p>You lock the strike in USDC now and are paid the premium when someone buys. Use a Bitcoin address of your own that no put has used.</p>
+      <form onSubmit={submit} className="grid">
+        {field('sats', 'Size in sats')}
+        {field('strike', 'Strike in USDC', 'decimal')}
+        {field('premium', 'Premium in USDC', 'decimal')}
+        {field('address', 'Your Bitcoin mainnet address', 'text')}
+        {field('blocks', `Blocks until the last payment block (at least ${d.puts.min_expiry_blocks})`)}
+        {field('hours', 'Hours it stays on sale', 'decimal')}
+        <button disabled={!signer || busy || !chain}>Lock the strike</button>
+      </form>
+    </section>
   );
 }
