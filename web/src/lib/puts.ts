@@ -19,6 +19,9 @@ export type Put = {
   sell_by: bigint;
   expiry_height: number;
   bought_height: number;
+  bought_at: bigint;
+  /** confirmations a payment needs, set when the put is bought */
+  conf: number;
   reclaim_at: bigint;
   status: number;
 };

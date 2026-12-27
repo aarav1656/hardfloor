@@ -174,6 +174,9 @@ export function rootFromProof(txidWire: Uint8Array, { branch, pos }: Proof): Uin
   return node;
 }
 
+/** Largest transaction (without witness data) the headers contract will hash. */
+export const MAX_TX_BYTES = 122_880;
+
 export type Evidence = Proof & { tx: Tx; header: Header; coinbase: Tx; coinbaseBranch: Uint8Array[] };
 
 /**
@@ -185,6 +188,8 @@ export function buildEvidence(raw: Uint8Array, headerBytes: Uint8Array, txids: s
   const tx = parseTx(raw);
   const coinbase = parseTx(coinbaseRaw);
   if (tx.stripped.length === 64 || coinbase.stripped.length === 64) throw new Error('64-byte transactions cannot be proven safely and are refused.');
+  if (tx.stripped.length > MAX_TX_BYTES)
+    throw new Error(`This transaction is ${tx.stripped.length} bytes without witnesses. The contract proves at most ${MAX_TX_BYTES}.`);
   const header = parseHeader(headerBytes);
   const proof = merkleProof(txids, tx.txid);
   if (!same(proof.root, header.merkleRoot)) throw new Error('The transaction list does not match the block header.');

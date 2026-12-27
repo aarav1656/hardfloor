@@ -74,7 +74,7 @@ export function Overview() {
       <aside className="warning">
         <strong>Before you ever send coins:</strong> a Bitcoin payment cannot be undone, and the USDC arrives only after the
         payment is in a block and proven. A payment mined after the put's last block is yours to lose: the writer gets the
-        coins and you get nothing.
+        coins and you get nothing. Pay from your own wallet, not from a large exchange batch, which cannot be proven.
       </aside>
     </>
   );

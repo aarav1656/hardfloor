@@ -177,9 +177,8 @@ function PutRow({ p, d, chain, signer, busy, act }: { p: Put; d: Deployment; cha
       note('Building the proof');
       const ev = await evidenceFor(txid);
       if (payingOutput(ev.tx, p.btc_script, p.sats) < 0) throw new Error('No output of that transaction pays enough to the address of this put.');
-      if (ev.height <= p.bought_height) throw new Error('That payment was mined before the put was bought.');
       if (ev.height > p.expiry_height) throw new Error('That payment was mined after the last block of the put.');
-      const need = ev.height + d.puts.min_conf - 1;
+      const need = ev.height + p.conf - 1;
       const tip = await tipHeight();
       if (tip < need) throw new Error(`The payment needs ${need - tip} more blocks before it can be proven.`);
       await relay(signer!, d.headers.id, note, tip);
@@ -196,6 +195,7 @@ function PutRow({ p, d, chain, signer, busy, act }: { p: Put; d: Deployment; cha
       <p>
         Right to sell {p.sats.toLocaleString('en-US')} sats for <strong>{money(p.strike)}</strong>, premium {money(p.premium)}. Last block{' '}
         {p.expiry_height}.
+        {status === 'Sold' && ` A payment needs ${p.conf} confirmations.`}
       </p>
       <p className="mono">
         writer {short(p.writer)}
@@ -213,7 +213,7 @@ function PutRow({ p, d, chain, signer, busy, act }: { p: Put; d: Deployment; cha
             Buy for {money(p.premium)}
           </button>
         )}
-        {status === 'Sold' && chain && chain.publicTip >= p.expiry_height + d.puts.min_conf && !p.reclaim_at && (
+        {status === 'Sold' && chain && chain.publicTip >= p.expiry_height + p.conf && !p.reclaim_at && (
           <button className="plain" disabled={busy || !signer} onClick={() =>
               act(`Start reclaim of put ${p.id}`, async (note) => {
                 await relay(signer!, d.headers.id, note);
@@ -281,6 +281,11 @@ function PayPanel({ p, d, chain, signer }: { p: Put; d: Deployment; chain: Chain
         <strong>Before you pay:</strong> a Bitcoin payment cannot be undone, and the USDC arrives only after it is mined and proven. A
         payment mined after block {p.expiry_height} is lost to you.
       </p>
+      <ul>
+        <li>Pay from your own wallet. A large batch, such as an exchange withdrawal over 120 KB, can never be proven.</li>
+        <li>Set a high fee so the payment is mined in time.</li>
+        <li>Prove it soon. About 27 days after block {p.expiry_height} a proof can stop working.</li>
+      </ul>
       <button className="plain" onClick={reveal}>
         Check and show the address to pay
       </button>
@@ -347,8 +352,9 @@ function WriteForm({ d, chain, signer, busy, act }: { d: Deployment; chain: Chai
       <h2>Write a put</h2>
       <p>You lock the strike in USDC now and are paid the premium when someone buys.</p>
       <p className="warning">
-        <strong>Use a new Bitcoin address and give it to nobody.</strong> Any payment to it after the sale, from anyone, pays your strike to
-        the buyer. Check that your wallet will not hand out the same unused address again.
+        <strong>Use a new Bitcoin address that nobody else will pay, and give it to nobody.</strong> If anyone else sends it the put's size or
+        more after the sale, the buyer can take your whole strike without sending any bitcoin. You are left with only what that payer sent.
+        Check that your wallet will not hand out the same unused address again.
       </p>
       <form onSubmit={submit} className="grid">
         {field('sats', 'Size in sats')}

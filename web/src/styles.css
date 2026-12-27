@@ -84,6 +84,7 @@ a.mono { margin-left: 6px; }
 .put h3 { margin: 0 0 6px; font-size: 16px; }
 .put .row { margin-bottom: 12px; }
 .pay { border-left: 4px solid var(--bad); padding-left: 12px; margin-bottom: 16px; }
+.pay ul { margin: 0 0 12px; padding-left: 18px; font-size: 14px; }
 .address { font-size: 16px; font-weight: 600; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; align-items: end; }
 .grid input { width: 100%; }

@@ -24,7 +24,7 @@ const CONTRACT: Record<number, string> = {
   109: 'The contract header tip is too old. Relay headers first.',
   110: 'The put expires too soon to be bought.',
   111: 'The expiry is too far away.',
-  112: 'The limit on sold, unsettled strikes is reached.',
+  112: 'So many strikes are sold and unsettled that this put would need more than 2160 confirmations.',
   113: 'That payment was mined before the put was bought.',
   114: 'That payment was mined after the last block of the put.',
   115: 'No output of that transaction pays enough to the address of this put.',

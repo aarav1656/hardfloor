@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
-  addressToScript, buildEvidence, displayHash, fromHex, parseHeader, parseTx, payingOutput,
+  MAX_TX_BYTES, addressToScript, buildEvidence, displayHash, fromHex, parseHeader, parseTx, payingOutput,
   rootFromProof, scriptToAddress, sha256d, toHex,
 } from '../src/lib/btc.ts';
 
@@ -64,6 +64,12 @@ test('coinbase proof has the same depth and another transaction cannot stand in 
   assert.equal(e.coinbaseBranch.length, e.branch.length);
   assert.equal(toHex(rootFromProof(sha256d(e.coinbase.stripped), { branch: e.coinbaseBranch, pos: 0 })), toHex(e.header.merkleRoot));
   assert.throws(() => buildEvidence(tx(), header(), f.txids, tx()), /coinbase/);
+});
+
+test('a transaction over the contract size limit is refused before sending', () => {
+  // one input with a script of MAX_TX_BYTES bytes, one empty output
+  const big = fromHex('01000000' + '01' + '00'.repeat(36) + 'fe' + '00e00100' + '00'.repeat(MAX_TX_BYTES) + 'ffffffff' + '01' + '00'.repeat(9) + '00000000');
+  assert.throws(() => buildEvidence(big, header(), f.txids, cb()), /at most 122880/);
 });
 
 test('paying output: right script and amount only', () => {
