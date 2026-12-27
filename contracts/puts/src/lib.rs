@@ -5,6 +5,14 @@
 //! The writer locks the strike. The holder pays a premium, and to exercise
 //! sends the coins to the writer's own Bitcoin script. A proof of that payment,
 //! checked by the `headers` contract, pays the strike to the holder.
+//!
+//! What `max_open_strike` has to stay under: taking a strike with a payment
+//! that never happened needs `min_conf` blocks of mainnet proof of work on a
+//! branch this chain adopts, which the real chain overtakes once it is relayed.
+//! At 6 confirmations and a 3.125 BTC subsidy that forgoes 18.75 BTC. If nobody
+//! has relayed for so long that the branch can cross a retarget, its difficulty
+//! can be at most 4 times lower, so never less than 4.6875 BTC. A cap of 10,000
+//! USDC is under that at any price above 2,134 USD per BTC.
 
 use soroban_sdk::{
     contract, contractclient, contracterror, contractevent, contractimpl, contracttype,

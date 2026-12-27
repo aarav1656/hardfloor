@@ -1,25 +1,50 @@
-// Bitcoin mainnet data from two independent public APIs. Every value used is
-// read from both and compared. Node 22, no dependencies.
+// Bitcoin mainnet data. Every value used is read from two independent public
+// APIs and compared; the others stand in when one is down or rate limiting.
+// Node 22, no dependencies.
 import { createHash } from "node:crypto";
+import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 
-export const SOURCES = ["https://blockstream.info/api", "https://mempool.space/api"];
+// the 250 ms default gives up on slow or half-configured IPv6 networks
+setDefaultAutoSelectFamilyAttemptTimeout(5000);
 
-async function get(base, path, as = "text") {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const res = await fetch(base + path, { signal: AbortSignal.timeout(30_000) });
-      if (!res.ok) throw new Error(`${res.status} from ${base}${path}`);
-      return as === "json" ? await res.json() : (await res.text()).trim();
-    } catch (e) {
-      if (attempt === 5) throw e;
-      await new Promise((r) => setTimeout(r, attempt * 2000));
+export const SOURCES = [
+  "https://blockstream.info/api",
+  "https://mempool.space/api",
+  "https://mempool.emzy.de/api",
+  "https://btcscan.org/api",
+];
+const coolUntil = new Map();
+
+async function get(base, path, as) {
+  const res = await fetch(base + path, { signal: AbortSignal.timeout(30_000) });
+  if (res.status === 429) coolUntil.set(base, Date.now() + 120_000);
+  if (!res.ok) throw new Error(`${res.status} from ${base}${path}`);
+  return as === "json" ? res.json() : (await res.text()).trim();
+}
+
+/** The answers of two different sources to the same request. */
+async function two(path, as) {
+  const got = new Map();
+  let last;
+  for (let round = 1; round <= 5; round++) {
+    const order = [...SOURCES].sort((a, b) => (coolUntil.get(a) > Date.now()) - (coolUntil.get(b) > Date.now()));
+    for (const base of order) {
+      if (got.has(base)) continue;
+      try {
+        got.set(base, await get(base, path, as));
+      } catch (e) {
+        last = e;
+      }
+      if (got.size === 2) return [...got.values()];
     }
+    await new Promise((r) => setTimeout(r, round * 3000));
   }
+  throw new Error(`two Bitcoin sources did not answer ${path}: ${last?.message}`);
 }
 
 /** The same answer from both sources, or an error. */
 export async function both(path, as = "text", pick = (v) => v) {
-  const [a, b] = (await Promise.all(SOURCES.map((s) => get(s, path, as)))).map(pick);
+  const [a, b] = (await two(path, as)).map(pick);
   if (JSON.stringify(a) !== JSON.stringify(b)) {
     throw new Error(`sources disagree on ${path}: ${JSON.stringify(a)} vs ${JSON.stringify(b)}`);
   }
@@ -32,12 +57,15 @@ export const sha256d = (b) =>
 /** Explorer hex to internal byte order and back. */
 export const flip = (hex) => Buffer.from(hex, "hex").reverse().toString("hex");
 
-export const hashAt = (height) => both(`/block-height/${height}`);
+const hashes = new Map();
+export async function hashAt(height) {
+  if (!hashes.has(height)) hashes.set(height, await both(`/block-height/${height}`));
+  return hashes.get(height);
+}
 
 /** The lower of the two tip heights, so both sources have every block asked for. */
 export async function tipHeight() {
-  const heights = await Promise.all(SOURCES.map((s) => get(s, "/blocks/tip/height")));
-  return Math.min(...heights.map(Number));
+  return Math.min(...(await two("/blocks/tip/height", "text")).map(Number));
 }
 
 export async function headerAt(height) {

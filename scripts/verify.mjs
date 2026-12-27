@@ -1,0 +1,113 @@
+#!/usr/bin/env node
+// Read-only check of a deployment record against Stellar testnet and Bitcoin
+// mainnet. No keys. Needs node 22, stellar CLI 30 and a local contract build.
+// Exit 1 on any mismatch.
+//
+//   node scripts/verify.mjs [deployments/testnet.json]
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { flip, headerAt, hashAt, proofOf } from "./btc.mjs";
+
+const HORIZON = "https://horizon-testnet.stellar.org";
+const root = new URL("..", import.meta.url);
+const path = process.argv[2] ?? "deployments/testnet.json";
+const record = JSON.parse(readFileSync(new URL(path, root)));
+
+let failed = 0;
+function check(ok, label, detail = "") {
+  if (!ok) failed++;
+  console.log(`${ok ? "ok  " : "FAIL"}  ${label}${detail ? `  ${detail}` : ""}`);
+}
+
+function stellar(args) {
+  return execFileSync("stellar", args, {
+    encoding: "utf8",
+    timeout: 120_000,
+    stdio: ["ignore", "pipe", "pipe"],
+    maxBuffer: 1 << 24,
+  }).trim();
+}
+
+/** Simulates a view. A public key is enough as the source, nothing is signed. */
+const view = (id, ...args) =>
+  JSON.parse(
+    stellar(["contract", "invoke", "--id", id, "--source-account", record.accounts.deployer,
+      "--network", "testnet", "--send=no", "--", ...args]),
+  );
+
+async function main() {
+  console.log("transactions (Horizon testnet)");
+  const hashed = record.steps.filter((s) => s.hash);
+  check(hashed.length > 10, "the record has transactions", `${hashed.length}`);
+  for (const s of hashed) {
+    const res = await fetch(`${HORIZON}/transactions/${s.hash}`, { signal: AbortSignal.timeout(30_000) });
+    const tx = res.ok ? await res.json() : null;
+    check(tx?.successful === true, s.step, s.hash);
+  }
+
+  console.log("\ncontract code (compared with target/, built by: stellar contract build)");
+  for (const [name, id, file, hash] of [
+    ["headers", record.headers.id, "headers", record.headers.wasm_hash],
+    ["puts", record.puts.id, "puts", record.puts.wasm_hash],
+    ["drill puts", record.drill_puts.id, "puts", record.puts.wasm_hash],
+  ]) {
+    const local = createHash("sha256")
+      .update(readFileSync(new URL(`target/wasm32v1-none/release/${file}.wasm`, root)))
+      .digest("hex");
+    const fetched = execFileSync("stellar", ["contract", "fetch", "--id", id, "--network", "testnet"], {
+      timeout: 120_000,
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 1 << 24,
+    });
+    const deployed = createHash("sha256").update(fetched).digest("hex");
+    check(deployed === local && local === hash, `${name} deployed code is the local build`,
+      `deployed ${deployed.slice(0, 16)} local ${local.slice(0, 16)}`);
+  }
+
+  console.log("\nBitcoin (two public APIs, compared)");
+  const { id: headers, checkpoint } = record.headers;
+  check((await headerAt(checkpoint.height)) === checkpoint.header && (await hashAt(checkpoint.height)) === checkpoint.hash,
+    `checkpoint is mainnet block ${checkpoint.height}`, checkpoint.hash);
+  const tip = view(headers, "tip");
+  check(tip.height > checkpoint.height, "the header chain advanced", `tip ${tip.height}`);
+  // every height for a short chain, a spread of 24 for a long one
+  const span = tip.height - checkpoint.height;
+  const stride = Math.max(1, Math.ceil(span / 24));
+  const heights = [];
+  for (let h = tip.height; h > checkpoint.height; h -= stride) heights.push(h);
+  let matching = 0;
+  for (const h of heights) {
+    if (flip(view(headers, "header", "--height", String(h)).hash) === (await hashAt(h))) matching++;
+  }
+  check(matching === heights.length, "contract blocks are mainnet blocks", `${matching} of ${heights.length} checked`);
+
+  console.log("\nsettlement");
+  const { payments, put_exercised, put_left_sold, drill_put_reclaimed } = record.demo;
+  const put = view(record.puts.id, "put", "--id", String(put_exercised));
+  const paid = payments[0];
+  const proof = await proofOf(paid.txid);
+  check(proof.height === paid.height, "the payment is in mainnet", `${paid.txid} at ${proof.height}`);
+  check(put.status === 2 && put.holder === record.accounts.holder, "put A is exercised, to the recorded holder");
+  check(put.btc_script === paid.script && BigInt(paid.value) >= BigInt(put.sats), "the payment covers put A",
+    `${paid.value} sats, asked ${put.sats}`);
+  check(put.bought_height < paid.height && paid.height <= put.expiry_height, "paid after purchase, before expiry");
+  check(view(record.puts.id, "put", "--id", String(put_left_sold)).status === 1, "put B (wrong amount) is still sold");
+  check(view(record.drill_puts.id, "put", "--id", String(drill_put_reclaimed)).status === 3, "the drill put is reclaimed");
+
+  const config = view(record.puts.id, "config");
+  check(config.cash === record.cash.sac && config.headers === headers, "puts uses testnet USDC and this header chain");
+  check(
+    config.min_conf === record.puts.min_conf && String(config.max_open_strike) === record.puts.max_open_strike &&
+      Number(config.challenge_secs) === record.puts.challenge_secs,
+    "puts limits are as recorded",
+    `min_conf ${config.min_conf}, cap ${config.max_open_strike}, challenge ${config.challenge_secs} s`,
+  );
+}
+
+main()
+  .catch((e) => check(false, "verification could not finish", e.message))
+  .finally(() => {
+    console.log(failed ? `\n${failed} check(s) failed` : "\nall checks passed");
+    process.exit(failed ? 1 : 0);
+  });
