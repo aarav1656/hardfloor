@@ -4,11 +4,11 @@ Scope: `contracts/headers` and `contracts/puts` at commit 17f27ca. sha256: puts/
 
 | id | severity | state |
 |---|---|---|
-| F-01 a buyer who sends no bitcoin takes the strike when a stranger pays the writer's address | High | app refuses used addresses since d9cc11f; the contract is unchanged |
-| F-02 a payment in a transaction over 32 KiB can never be proven | Medium | open, fix tested |
-| F-03 a one block reorg at the purchase height voids a payment | Medium: rare, full loss | open, fix tested |
-| F-05 one account can close the market at no cost but idle capital | Medium | open, fix tested |
-| F-04 a stranger can burn a writer's address | Low | open, fix tested |
+| F-01 a buyer who sends no bitcoin takes the strike when a stranger pays the writer's address | High | open by ruling: the app refuses used addresses since d9cc11f, the contract is unchanged |
+| F-02 a payment in a transaction over 32 KiB can never be proven | Medium | fixed in 56bd8ba |
+| F-03 a one block reorg at the purchase height voids a payment | Medium: rare, full loss | fixed in 56bd8ba |
+| F-05 one account can close the market at no cost but idle capital | Medium | fixed in 56bd8ba |
+| F-04 a stranger can burn a writer's address | Low | fixed in 56bd8ba |
 | F-06 a sold put stops being provable 8192 blocks after the payment | Low | open, wording |
 
 No Critical. No path was found that takes locked USDC with a forged header, a forged proof or a replayed payment.
@@ -26,7 +26,9 @@ cargo test mined::     # a mined fork across a retarget, must be green
 
 `sync.sh` copies the current contract source. `fetch.py` reads the header fixtures again; every header is checked for its link and its proof of work.
 
-`fixes.patch` holds the fixes for F-02 to F-05 and the matching changes to the builder's tests. With it those findings turn green, the attacks below still fail, and all 24 builder tests pass. It changes the `Put` struct, `script_used` and the bytecode, so INTERFACE.md, the web app and the deployment have to follow.
+Commit 56bd8ba fixed F-02 to F-05, after this audit of 17f27ca. The finding texts below describe the code before that commit.
+
+`fixes.patch` holds the audit's own fixes for F-02 to F-05 and the matching changes to the builder's tests. With it those findings turn green, the attacks below still fail, and all 24 builder tests pass. It changes the `Put` struct, `script_used` and the bytecode, so INTERFACE.md, the web app and the deployment have to follow.
 
 ## Findings
 
