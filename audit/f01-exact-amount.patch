@@ -1,0 +1,11 @@
+--- a/contracts/puts/src/lib.rs
++++ b/contracts/puts/src/lib.rs
+@@ -432,7 +432,7 @@
+         let mut spent = false;
+         let mut found = None;
+         for (vout, out) in info.outputs.iter().enumerate() {
+-            if out.value < put.sats || out.script != put.btc_script {
++            if out.value != put.sats || out.script != put.btc_script {
+                 continue;
+             }
+             let key = Key::Outpoint(info.txid.clone(), vout as u32);

@@ -1,0 +1,272 @@
+--- a/contracts/headers/src/lib.rs
++++ b/contracts/headers/src/lib.rs
+@@ -26,7 +26,7 @@
+ const REC: usize = 100;
+ const CHUNK_BYTES: usize = REC * CHUNK as usize;
+ const MAX_FUTURE_SECS: u64 = 2 * 60 * 60;
+-const MAX_TX_BYTES: u32 = 32 * 1024;
++const MAX_TX_BYTES: u32 = 120 * 1024;
+ 
+ const DAY: u32 = 17_280;
+ const LIVE_EXTEND: u32 = 120 * DAY;
+@@ -515,8 +515,13 @@
+         }
+ 
+         let mut outputs = Vec::new(&env);
+-        for o in parsed.outputs {
+-            outputs.push_back(TxOut { value: o.value, script: tx.slice(o.script.start as u32..o.script.end as u32) });
++        // a push copies the whole vector, so thousands of outputs go in by groups
++        for group in parsed.outputs.chunks(64) {
++            let mut part = Vec::new(&env);
++            for o in group {
++                part.push_back(TxOut { value: o.value, script: tx.slice(o.script.start as u32..o.script.end as u32) });
++            }
++            outputs.append(&part);
+         }
+         TxInfo { txid: BytesN::from_array(&env, &txid), height, confirmations, outputs }
+     }
+--- a/contracts/puts/src/lib.rs
++++ b/contracts/puts/src/lib.rs
+@@ -79,6 +79,9 @@
+     pub sell_by: u64,
+     pub expiry_height: u32,
+     pub bought_height: u32,
++    pub bought_at: u64,
++    /// confirmations a payment needs, set by buy
++    pub conf: u32,
+     pub reclaim_at: u64,
+     pub status: Status,
+ }
+@@ -121,9 +124,22 @@
+     pub outputs: Vec<TxOut>,
+ }
+ 
++#[contracttype]
++#[derive(Clone)]
++pub struct HeaderInfo {
++    pub height: u32,
++    pub hash: BytesN<32>,
++    pub merkle_root: BytesN<32>,
++    pub time: u32,
++    pub bits: u32,
++    pub work: u128,
++    pub first_seen: u64,
++}
++
+ #[contractclient(name = "HeadersClient")]
+ pub trait HeadersInterface {
+     fn tip(env: Env) -> Tip;
++    fn header(env: Env, height: u32) -> HeaderInfo;
+     fn verify(
+         env: Env,
+         tx: Bytes,
+@@ -143,8 +159,8 @@
+     Count,
+     OpenStrike,
+     Put(u64),
+-    Script(Bytes),
+-    Outpoint(BytesN<32>, u32),
++    Script(Address, Bytes),
++    Outpoint(Address, BytesN<32>, u32),
+     Credit(Address),
+ }
+ 
+@@ -315,7 +331,7 @@
+         if !standard(&btc_script) {
+             panic_with_error!(&env, Error::BadScript);
+         }
+-        let script_key = Key::Script(btc_script.clone());
++        let script_key = Key::Script(writer.clone(), btc_script.clone());
+         if env.storage().persistent().has(&script_key) {
+             panic_with_error!(&env, Error::ScriptUsed);
+         }
+@@ -338,6 +354,8 @@
+             sell_by,
+             expiry_height,
+             bought_height: 0,
++            bought_at: 0,
++            conf: 0,
+             reclaim_at: 0,
+             status: Status::Open,
+         };
+@@ -384,13 +402,18 @@
+             panic_with_error!(&env, Error::ExpiryTooFar);
+         }
+         let open = open_strike(&env).saturating_add(put.strike);
+-        if open > c.max_open_strike {
++        // each further cap's worth of open strikes needs min_conf more blocks, so
++        // a forged branch never pays more than one cap per min_conf blocks
++        let steps = u32::try_from((open - 1) / c.max_open_strike + 1).unwrap_or(u32::MAX);
++        put.conf = c.min_conf.saturating_mul(steps);
++        if put.conf > MAX_TENOR / 2 {
+             panic_with_error!(&env, Error::CapExceeded);
+         }
+         live(&env);
+         env.storage().instance().set(&Key::OpenStrike, &open);
+         put.holder = Some(holder.clone());
+         put.bought_height = tip.height;
++        put.bought_at = now;
+         put.status = Status::Sold;
+         save(&env, &Key::Put(id), &put);
+         pull(&env, &holder, put.premium);
+@@ -413,21 +436,22 @@
+         let Some(holder) = put.holder.clone().filter(|_| put.status == Status::Sold) else {
+             panic_with_error!(&env, Error::NotSold)
+         };
+-        if height <= put.bought_height {
+-            panic_with_error!(&env, Error::BlockBeforePurchase);
+-        }
+         if height > put.expiry_height {
+             panic_with_error!(&env, Error::BlockAfterExpiry);
+         }
+-        let c = config(&env);
+-        let info = HeadersClient::new(&env, &c.headers).verify(
++        let headers = HeadersClient::new(&env, &config(&env).headers);
++        // a block that joined the best chain after the purchase replaced an older one
++        if height <= put.bought_height && headers.header(&height).first_seen <= put.bought_at {
++            panic_with_error!(&env, Error::BlockBeforePurchase);
++        }
++        let info = headers.verify(
+             &tx,
+             &branch,
+             &pos,
+             &height,
+             &coinbase,
+             &coinbase_branch,
+-            &c.min_conf,
++            &put.conf,
+         );
+         let mut spent = false;
+         let mut found = None;
+@@ -435,7 +459,7 @@
+             if out.value < put.sats || out.script != put.btc_script {
+                 continue;
+             }
+-            let key = Key::Outpoint(info.txid.clone(), vout as u32);
++            let key = Key::Outpoint(put.writer.clone(), info.txid.clone(), vout as u32);
+             if env.storage().persistent().has(&key) {
+                 spent = true;
+                 continue;
+@@ -537,13 +561,13 @@
+         credit_of(&env, &who)
+     }
+ 
+-    pub fn script_used(env: Env, btc_script: Bytes) -> bool {
+-        env.storage().persistent().has(&Key::Script(btc_script))
++    pub fn script_used(env: Env, writer: Address, btc_script: Bytes) -> bool {
++        env.storage().persistent().has(&Key::Script(writer, btc_script))
+     }
+ 
+     fn require_expired(env: &Env, c: &Config, put: &Put) {
+         let tip = HeadersClient::new(env, &c.headers).tip();
+-        if tip.height < put.expiry_height.saturating_add(c.min_conf) {
++        if tip.height < put.expiry_height.saturating_add(put.conf) {
+             panic_with_error!(env, Error::NotExpired);
+         }
+     }
+--- a/contracts/puts/src/test.rs
++++ b/contracts/puts/src/test.rs
+@@ -235,7 +235,7 @@
+     let first = w.write(0, 1, w.height() + 30);
+     // the script rule already forbids this; lift it to test the outpoint rule alone
+     w.env.as_contract(&w.puts, || {
+-        w.env.storage().persistent().remove(&Key::Script(Bytes::from_slice(&w.env, &script(1))));
++        w.env.storage().persistent().remove(&Key::Script(w.actors[0].clone(), Bytes::from_slice(&w.env, &script(1))));
+     });
+     let second = w.write(0, 1, w.height() + 30);
+     w.c().buy(&first, &w.actors[1]);
+@@ -307,7 +307,8 @@
+     };
+     let (full, one, later) = (big(4, CAP), big(5, 1), big(6, 1));
+     w.c().buy(&full, &holder);
+-    fails!(w.c().try_buy(&one, &holder), Error::CapExceeded);
++    w.c().buy(&one, &holder);
++    assert_eq!((w.c().put(&full).conf, w.c().put(&one).conf), (MIN_CONF, 2 * MIN_CONF));
+     fails!(w.c().try_buy(&full, &holder), Error::NotOpen);
+     w.wait(1001);
+     fails!(w.c().try_buy(&later, &holder), Error::SaleClosed);
+@@ -454,6 +455,7 @@
+     expiry: u32,
+     bought: u32,
+     reclaim_at: u64,
++    conf: u32,
+     status: Status,
+     /// every mined transaction that pays this put's script, and whether in full
+     payments: List<(At, bool)>,
+@@ -506,7 +508,7 @@
+         };
+         match op {
+             Op::Write { writer, script: s, strike, premium, sell_in, expiry } => {
+-                let used = puts.iter().any(|p| p.script == s);
++                let used = puts.iter().any(|p| p.script == s && p.writer == writer);
+                 let sell_by = w.now() + sell_in;
+                 let expiry = w.height() + expiry;
+                 let got = w.c().try_write(
+@@ -532,6 +534,7 @@
+                         expiry,
+                         bought: 0,
+                         reclaim_at: 0,
++                        conf: 0,
+                         status: Status::Open,
+                         payments: List::new(),
+                     });
+@@ -554,7 +557,6 @@
+                     && w.now() <= p.sell_by
+                     && w.now().saturating_sub(tip.time as u64) <= MAX_TIP_AGE
+                     && p.expiry >= tip.height + MIN_EXPIRY
+-                    && open + p.strike <= CAP
+                     && !frozen[a]
+                     && money[a] >= p.premium;
+                 let got = w.c().try_buy(&(i as u64 + 1), &w.actors[a]);
+@@ -564,6 +566,7 @@
+                     pay!(p.writer, p.premium);
+                     puts[i].holder = a;
+                     puts[i].bought = w.height();
++                    puts[i].conf = MIN_CONF * ((open + p.strike - 1) / CAP + 1) as u32;
+                     puts[i].status = Status::Sold;
+                 }
+             }
+@@ -574,7 +577,7 @@
+             }
+             Op::Mine(n) => w.mine(n),
+             Op::Expire(i) if i < puts.len() => {
+-                let short = (puts[i].expiry + MIN_CONF).saturating_sub(w.height());
++                let short = (puts[i].expiry + puts[i].conf.max(MIN_CONF)).saturating_sub(w.height());
+                 if short > 0 {
+                     w.mine(short);
+                 }
+@@ -595,7 +598,7 @@
+                     err(Error::BlockBeforePurchase)
+                 } else if height > p.expiry {
+                     err(Error::BlockAfterExpiry)
+-                } else if w.height() - height + 1 < MIN_CONF {
++                } else if w.height() - height + 1 < p.conf {
+                     code(HeaderError::TooFewConfirmations as u32)
+                 } else if !full {
+                     err(Error::NoPayment)
+@@ -615,7 +618,7 @@
+             Op::StartReclaim(i) if i < puts.len() => {
+                 let ok = puts[i].status == Status::Sold
+                     && puts[i].reclaim_at == 0
+-                    && w.height() >= puts[i].expiry + MIN_CONF;
++                    && w.height() >= puts[i].expiry + puts[i].conf;
+                 let got = w.c().try_start_reclaim(&(i as u64 + 1));
+                 prop_assert_eq!(got.is_ok(), ok, "start_reclaim");
+                 if ok {
+@@ -664,7 +667,15 @@
+         prop_assert_eq!(w.balance(&w.puts), locked + credit.iter().sum::<i128>());
+         let open: i128 = puts.iter().filter(|p| p.status == Status::Sold).map(|p| p.strike).sum();
+         prop_assert_eq!(w.c().open_strike(), open);
+-        prop_assert!(open <= CAP);
++        // a forged branch of k * MIN_CONF blocks can never settle more than k caps
++        for k in 1..=6 {
++            let within: i128 = puts
++                .iter()
++                .filter(|p| p.status == Status::Sold && p.conf <= k * MIN_CONF)
++                .map(|p| p.strike)
++                .sum();
++            prop_assert!(within <= k as i128 * CAP);
++        }
+     }
+     Ok(())
+ }
