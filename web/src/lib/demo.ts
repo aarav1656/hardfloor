@@ -10,7 +10,7 @@ import { contractCode, explain } from './errors.ts';
 import {
   type Put, STATUS, addr, bytes, cashAsset, exerciseArgs, i128, money, relay, u32, u64, units, writeArgs,
 } from './puts.ts';
-import { blockHash, evidenceFor, headerBytes, tipHeight } from './sources.ts';
+import { blockHash, evidenceFor, headerBytes, headerRange, tipHeight } from './sources.ts';
 import { strangerPayments } from './stranger.ts';
 
 export type Note = { text: string; tx?: string; btc?: string };
@@ -67,8 +67,7 @@ export async function runDemo(d: Deployment, report: Report) {
   });
 
   const epochStart = parseHeader(await header(start - (start % 2016))).time;
-  const prevTimes: number[] = [];
-  for (let h = start - 10; h < start; h++) prevTimes.push(parseHeader(await header(h)).time);
+  const prevTimes = (await headerRange(start - 10, start - 1)).map((raw) => parseHeader(raw).time);
   const headers = await deploy(writer, d.headers.wasm_hash, [
     bytes(await header(start)),
     u32(start),

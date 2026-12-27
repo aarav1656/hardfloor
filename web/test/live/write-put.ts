@@ -1,7 +1,6 @@
 // Writes one put on the deployed contracts for browser checks of buy and exercise.
 // The Bitcoin address is a stranger's, paid in the first block above the contract tip.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { Keypair } from '@stellar/stellar-sdk';
 import { invoke, keypairSigner } from '../../src/lib/chain.ts';
 import { contractTip, units, writeArgs } from '../../src/lib/puts.ts';
 import { blockHash, tipHeight } from '../../src/lib/sources.ts';
@@ -34,6 +33,5 @@ const sent = await invoke(
     expiryHeight: tip.height + contract.min_expiry_blocks + (which === 'drill' ? 0 : 144),
   }),
 );
-const holder = Keypair.random().secret();
-writeFileSync(out, JSON.stringify({ id: String(sent.value), txid: pay.txid, height, contractTip: tip.height, holder }), { mode: 0o600 });
+writeFileSync(out, JSON.stringify({ id: String(sent.value), txid: pay.txid, height, contractTip: tip.height, sats: String(pay.sats), address: pay.address }));
 console.log('put', String(sent.value), 'on', which, 'pays at block', height, 'txid', pay.txid, 'write tx', sent.hash);

@@ -12,8 +12,13 @@ export const SOURCES = [
 
 type Source = (typeof SOURCES)[number];
 
+// a source that says "too many requests" is left alone for ten minutes and the other one answers
+const coolingUntil = new Map<string, number>();
+
 async function get(s: Source, path: string): Promise<string> {
+  if (Date.now() < (coolingUntil.get(s.name) ?? 0)) throw new Error(`${s.name} is rate limiting`);
   const res = await fetch(s.api + path, { signal: AbortSignal.timeout(20_000) });
+  if (res.status === 429) coolingUntil.set(s.name, Date.now() + 600_000);
   if (!res.ok) throw new Error(`${s.name} answered ${res.status}`);
   return (await res.text()).trim();
 }
@@ -51,23 +56,32 @@ export async function tipHeight(): Promise<number> {
 
 export const blockHash = async (height: number) => (await agreed(`/block-height/${height}`)).body;
 
-export const headerBytes = (hash: string) =>
-  first(`/block/${hash}/header`, (body) => {
-    const raw = fromHex(body);
-    if (parseHeader(raw).hash !== hash) throw new Error('returned a different header');
-    return raw;
-  });
+// a header is fixed by its hash, so it is fetched once
+const headerCache = new Map<string, Uint8Array>();
 
-/** Consecutive raw headers for heights from..to inclusive, checked to link to each other. */
+export async function headerBytes(hash: string) {
+  const cached = headerCache.get(hash);
+  if (cached) return cached;
+  const raw = await first(`/block/${hash}/header`, (body) => {
+    const bytes = fromHex(body);
+    if (parseHeader(bytes).hash !== hash) throw new Error('returned a different header');
+    return bytes;
+  });
+  headerCache.set(hash, raw);
+  return raw;
+}
+
+/**
+ * Consecutive raw headers for heights from..to inclusive. The sources are asked to agree on the
+ * last block only; each earlier one is named by the hash inside its successor, so it cannot differ.
+ */
 export async function headerRange(from: number, to: number): Promise<Uint8Array[]> {
   const out: Uint8Array[] = [];
-  let prev: string | null = null;
-  for (let h = from; h <= to; h++) {
-    const raw = await headerBytes(await blockHash(h));
-    const parsed = parseHeader(raw);
-    if (prev && parsed.prev !== prev) throw new Error('The headers do not link. A block was replaced; try again.');
-    prev = parsed.hash;
-    out.push(raw);
+  let hash = await blockHash(to);
+  for (let h = to; h >= from; h--) {
+    const raw = await headerBytes(hash);
+    out.unshift(raw);
+    hash = parseHeader(raw).prev;
   }
   return out;
 }

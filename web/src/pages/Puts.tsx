@@ -214,7 +214,13 @@ function PutRow({ p, d, chain, signer, busy, act }: { p: Put; d: Deployment; cha
           </button>
         )}
         {status === 'Sold' && chain && chain.publicTip >= p.expiry_height + d.puts.min_conf && !p.reclaim_at && (
-          <button className="plain" disabled={busy || !signer} onClick={() => act(`Start reclaim of put ${p.id}`, send('start_reclaim', [u64(p.id)]))}>
+          <button className="plain" disabled={busy || !signer} onClick={() =>
+              act(`Start reclaim of put ${p.id}`, async (note) => {
+                await relay(signer!, d.headers.id, note);
+                return send('start_reclaim', [u64(p.id)])();
+              })
+            }
+          >
             Start reclaim
           </button>
         )}
