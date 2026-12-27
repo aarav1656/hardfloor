@@ -174,22 +174,28 @@ export function rootFromProof(txidWire: Uint8Array, { branch, pos }: Proof): Uin
   return node;
 }
 
-export type Evidence = Proof & { tx: Tx; header: Header };
+export type Evidence = Proof & { tx: Tx; header: Header; coinbase: Tx; coinbaseBranch: Uint8Array[] };
 
 /**
  * Everything exercise sends, checked here first.
- * `coinbase` is the txid at position 0: its branch length is the tree depth, so a branch of the
- * same length cannot start at an inner node (CVE-2017-12842). 64-byte transactions are refused too.
+ * The coinbase (position 0) goes along: its branch length is the tree depth, so a payment branch of
+ * the same length cannot start at an inner node (CVE-2017-12842). 64-byte transactions are refused too.
  */
-export function buildEvidence(raw: Uint8Array, headerBytes: Uint8Array, txids: string[]): Evidence {
+export function buildEvidence(raw: Uint8Array, headerBytes: Uint8Array, txids: string[], coinbaseRaw: Uint8Array): Evidence {
   const tx = parseTx(raw);
-  if (tx.stripped.length === 64) throw new Error('64-byte transactions cannot be proven safely and are refused.');
+  const coinbase = parseTx(coinbaseRaw);
+  if (tx.stripped.length === 64 || coinbase.stripped.length === 64) throw new Error('64-byte transactions cannot be proven safely and are refused.');
   const header = parseHeader(headerBytes);
   const proof = merkleProof(txids, tx.txid);
   if (!same(proof.root, header.merkleRoot)) throw new Error('The transaction list does not match the block header.');
   if (!same(rootFromProof(sha256d(tx.stripped), proof), header.merkleRoot))
     throw new Error('The Merkle branch does not lead to the block header.');
-  return { tx, header, branch: proof.branch, pos: proof.pos };
+  if (coinbase.txid !== txids[0] || coinbase.inputs.length !== 1 || coinbase.inputs[0] !== `${'0'.repeat(64)}:4294967295`)
+    throw new Error('The first transaction of the list is not this block coinbase.');
+  const first = merkleProof(txids, coinbase.txid);
+  if (!same(first.root, header.merkleRoot) || first.branch.length !== proof.branch.length)
+    throw new Error('The coinbase proof does not match the block header.');
+  return { tx, header, branch: proof.branch, pos: proof.pos, coinbase, coinbaseBranch: first.branch };
 }
 
 /** Index of the first output paying at least `sats` to `script`, or -1. */

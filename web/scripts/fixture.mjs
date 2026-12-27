@@ -20,5 +20,6 @@ const fixture = {
   merkleProof: JSON.parse(await get(`/tx/${txid}/merkle-proof`)),
   outputs: JSON.parse(await get(`/tx/${txid}`)).vout.map((o) => ({ script: o.scriptpubkey, address: o.scriptpubkey_address ?? null, sats: o.value })),
 };
+fixture.coinbase = await get(`/tx/${fixture.txids[0]}/hex`);
 await writeFile(new URL('../test/fixtures/block.json', import.meta.url), JSON.stringify(fixture));
 console.log(fixture.height, fixture.hash, fixture.txids.length, 'txids');

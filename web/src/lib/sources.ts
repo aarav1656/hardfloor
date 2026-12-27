@@ -83,7 +83,9 @@ export async function evidenceFor(txid: string): Promise<Evidence & { height: nu
   const header = await headerBytes(hash);
   const raw = await first(`/tx/${id}/hex`, fromHex);
   // the list and the bytes are fetched with fallback; buildEvidence rejects anything that does not hash to the header
-  const evidence = await first(`/block/${hash}/txids`, (b) => buildEvidence(raw, header, JSON.parse(b) as string[]));
+  const txids = await first(`/block/${hash}/txids`, (b) => JSON.parse(b) as string[]);
+  const coinbase = await first(`/tx/${txids[0]}/hex`, fromHex);
+  const evidence = buildEvidence(raw, header, txids, coinbase);
   if (evidence.tx.txid !== id) throw new Error('The source returned a different transaction.');
   return { ...evidence, height: status.block_height };
 }

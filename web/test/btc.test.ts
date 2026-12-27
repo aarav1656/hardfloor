@@ -10,6 +10,7 @@ import {
 const f = JSON.parse(readFileSync(new URL('./fixtures/block.json', import.meta.url), 'utf8'));
 const header = () => fromHex(f.header);
 const tx = () => fromHex(f.tx);
+const cb = () => fromHex(f.coinbase);
 const flip = (b: Uint8Array, at: number) => {
   const c = Uint8Array.from(b);
   c[at] ^= 1;
@@ -32,13 +33,13 @@ test('header: hash and proof of work', () => {
 });
 
 test('the branch built from the txid list matches the one the API serves', () => {
-  const e = buildEvidence(tx(), header(), f.txids);
+  const e = buildEvidence(tx(), header(), f.txids, cb());
   assert.equal(e.pos, f.merkleProof.pos);
   assert.deepEqual(e.branch.map(displayHash), f.merkleProof.merkle);
 });
 
 test('refuses a changed amount, a changed txid list, a wrong position and a short branch', () => {
-  const e = buildEvidence(tx(), header(), f.txids);
+  const e = buildEvidence(tx(), header(), f.txids, cb());
   const stripped = e.tx.stripped;
   const root = toHex(e.header.merkleRoot);
   assert.equal(toHex(rootFromProof(sha256d(stripped), e)), root);
@@ -47,15 +48,22 @@ test('refuses a changed amount, a changed txid list, a wrong position and a shor
   assert.notEqual(toHex(rootFromProof(sha256d(stripped), { branch: e.branch.slice(1), pos: e.pos >> 1 })), root);
   const forged = [...f.txids];
   forged[forged.length - 1] = forged[0];
-  assert.throws(() => buildEvidence(tx(), header(), forged), /does not match/);
-  assert.throws(() => buildEvidence(tx(), header(), f.txids.filter((t: string) => t !== f.txid)), /not in this block/);
+  assert.throws(() => buildEvidence(tx(), header(), forged, cb()), /does not match/);
+  assert.throws(() => buildEvidence(tx(), header(), f.txids.filter((t: string) => t !== f.txid), cb()), /not in this block/);
 });
 
 test('a 64-byte transaction is refused (inner node attack)', () => {
   // one input with an empty script, one output with a 4-byte script: 64 bytes, all zero otherwise
   const short = fromHex('01000000' + '01' + '00'.repeat(36) + '00' + 'ffffffff' + '01' + '00'.repeat(8) + '0400000000' + '00000000');
   assert.equal(short.length, 64);
-  assert.throws(() => buildEvidence(short, header(), f.txids), /64-byte/);
+  assert.throws(() => buildEvidence(short, header(), f.txids, cb()), /64-byte/);
+});
+
+test('coinbase proof has the same depth and another transaction cannot stand in for it', () => {
+  const e = buildEvidence(tx(), header(), f.txids, cb());
+  assert.equal(e.coinbaseBranch.length, e.branch.length);
+  assert.equal(toHex(rootFromProof(sha256d(e.coinbase.stripped), { branch: e.coinbaseBranch, pos: 0 })), toHex(e.header.merkleRoot));
+  assert.throws(() => buildEvidence(tx(), header(), f.txids, tx()), /coinbase/);
 });
 
 test('paying output: right script and amount only', () => {
