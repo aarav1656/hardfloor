@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { DEPLOYMENT } from '../deployment.ts';
 import { type Note, STEPS, runDemo } from '../lib/demo.ts';
-import { NOT_DEPLOYED, TxLink, errorText } from '../ui.tsx';
+import { NOT_DEPLOYED, TestOnly, TxLink, errorText } from '../ui.tsx';
 
 export function TryIt() {
   const [notes, setNotes] = useState<Note[][]>([]);
@@ -35,6 +35,7 @@ export function TryIt() {
         <strong>The Bitcoin payment in this run is a stranger's real mainnet transaction, not yours.</strong> Its receiving address plays the
         writer's address. The USDC is testnet USDC and has no value.
       </p>
+      <TestOnly />
       <p>
         <button onClick={run} disabled={!DEPLOYMENT || state === 'running'}>
           {state === 'running' ? 'Running' : state === 'idle' ? 'Run the whole put' : 'Run again with new accounts'}
@@ -45,6 +46,7 @@ export function TryIt() {
         {STEPS.map((title, i) => (
           <li key={title} className={notes[i]?.length ? 'reached' : ''}>
             <h2>{title}</h2>
+            {notes[i]?.length && (i === 2 || i === 7) ? <TestOnly /> : null}
             {notes[i]?.map((n, j) => (
               <p key={j}>
                 {n.text} {n.tx && <TxLink hash={n.tx} />}

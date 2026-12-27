@@ -3,14 +3,16 @@ import type { Deployment } from '../config.ts';
 import { DEPLOYMENT } from '../deployment.ts';
 import { addressToScript, buildEvidence, displayHash, payingOutput, scriptToAddress } from '../lib/btc.ts';
 import { type Signer, invoke, trust, view } from '../lib/chain.ts';
+import { floorUsd, nearMarket, usd } from '../lib/floor.ts';
 import { addressGate } from '../lib/gate.ts';
+import { useBtcPrice } from '../lib/price.ts';
 import {
   type Put, STATUS, addr, cashAsset, contractTip, exerciseArgs, getPut, i128, listPuts, money, relay, u32, u64, units, writeArgs,
 } from '../lib/puts.ts';
 import { assertUnused, blockHash, evidenceFor, tipHeight } from '../lib/sources.ts';
 import { savedAccount, throwawayAccount } from '../lib/throwaway.ts';
 import { connectWallet } from '../lib/wallet.ts';
-import { NOT_DEPLOYED, TxLink, errorText, short } from '../ui.tsx';
+import { NOT_DEPLOYED, TestOnly, TxLink, errorText, short } from '../ui.tsx';
 
 type Chain = {
   contract: { height: number; hash: string; time: number };
@@ -38,6 +40,7 @@ export function Puts() {
 }
 
 function Desk({ d }: { d: Deployment }) {
+  const price = useBtcPrice();
   const [signer, setSigner] = useState<Signer | null>(savedAccount);
   const [held, setHeld] = useState<{ usdc: bigint | null; credit: bigint } | null>(null);
   const [puts, setPuts] = useState<Put[] | null>(null);
@@ -156,16 +159,16 @@ function Desk({ d }: { d: Deployment }) {
         {!puts && !readError && <p>Reading the contract...</p>}
         {puts?.length === 0 && <p>No put has been written yet.</p>}
         {puts?.map((p) => (
-          <PutRow key={String(p.id)} p={p} d={d} chain={chain} signer={signer} busy={!!busy} act={act} />
+          <PutRow key={String(p.id)} price={price} p={p} d={d} chain={chain} signer={signer} busy={!!busy} act={act} />
         ))}
       </section>
 
-      <WriteForm d={d} chain={chain} signer={signer} busy={!!busy} act={act} />
+      <WriteForm price={price} d={d} chain={chain} signer={signer} busy={!!busy} act={act} />
     </>
   );
 }
 
-function PutRow({ p, d, chain, signer, busy, act }: { p: Put; d: Deployment; chain: Chain | null; signer: Signer | null; busy: boolean; act: Act }) {
+function PutRow({ p, d, chain, signer, busy, act, price }: { price: number | null; p: Put; d: Deployment; chain: Chain | null; signer: Signer | null; busy: boolean; act: Act }) {
   const status = STATUS[p.status];
   const me = signer?.address;
   const [txid, setTxid] = useState('');
@@ -192,6 +195,10 @@ function PutRow({ p, d, chain, signer, busy, act }: { p: Put; d: Deployment; cha
       <h3>
         Put {String(p.id)} <span className="chip">{status}</span>
       </h3>
+      <p className="floorline">
+        <strong>Floor {usd(floorUsd(p.strike, p.sats))} per BTC</strong>
+        <span>{price ? `BTC today ${usd(price)}` : 'BTC price not available'}</span>
+      </p>
       <p>
         Right to sell {p.sats.toLocaleString('en-US')} sats for <strong>{money(p.strike)}</strong>, premium {money(p.premium)}. Last block{' '}
         {p.expiry_height}.
@@ -234,6 +241,7 @@ function PutRow({ p, d, chain, signer, busy, act }: { p: Put; d: Deployment; cha
       {status === 'Sold' && <PayPanel p={p} d={d} chain={chain} signer={signer} />}
       {status === 'Sold' && (
         <form onSubmit={exercise}>
+          <TestOnly />
           <label htmlFor={`tx${p.id}`}>Bitcoin txid of the payment</label>
           <div className="row">
             <input id={`tx${p.id}`} value={txid} onChange={(e) => setTxid(e.target.value)} spellCheck={false} autoComplete="off" required />
@@ -286,6 +294,7 @@ function PayPanel({ p, d, chain, signer }: { p: Put; d: Deployment; chain: Chain
         <li>Set a high fee so the payment is mined in time.</li>
         <li>Prove it soon. About 27 days after block {p.expiry_height} a proof can stop working.</li>
       </ul>
+      <TestOnly />
       <button className="plain" onClick={reveal}>
         Check and show the address to pay
       </button>
@@ -299,7 +308,10 @@ function PayPanel({ p, d, chain, signer }: { p: Put; d: Deployment; chain: Chain
           <dt>Send at least</dt>
           <dd>{p.sats.toLocaleString('en-US')} sats, in one output</dd>
           <dt>To</dt>
-          <dd className="address">{shown.address}</dd>
+          <dd className="address">
+            {shown.address}
+            <TestOnly />
+          </dd>
           <dt>Last safe block</dt>
           <dd>
             {shown.lastSafeBlock} ({shown.blocksLeft} blocks left, about {Math.round(shown.blocksLeft / 6)} hours)
@@ -310,8 +322,15 @@ function PayPanel({ p, d, chain, signer }: { p: Put; d: Deployment; chain: Chain
   );
 }
 
-function WriteForm({ d, chain, signer, busy, act }: { d: Deployment; chain: Chain | null; signer: Signer | null; busy: boolean; act: Act }) {
-  const [f, setF] = useState({ sats: '100000', strike: '1', premium: '0.1', address: '', blocks: '144', hours: '12' });
+function WriteForm({ d, chain, signer, busy, act, price }: { price: number | null; d: Deployment; chain: Chain | null; signer: Signer | null; busy: boolean; act: Act }) {
+  const [f, setF] = useState({ sats: '40000', strike: '', premium: '', address: '', blocks: '144', hours: '12' });
+  // start from a floor a little under today's price; whatever the writer typed stays
+  useEffect(() => {
+    if (!price) return;
+    const { strike, premium } = nearMarket(40_000n, price);
+    setF((now) => ({ ...now, strike: now.strike || String(Number(strike) / 1e7), premium: now.premium || String(Number(premium) / 1e7) }));
+  }, [price]);
+  const floor = /^\d+$/.test(f.sats) && Number(f.sats) > 0 && Number(f.strike) > 0 ? Number(f.strike) / (Number(f.sats) / 1e8) : null;
   const field = (key: keyof typeof f, label: string, mode: 'numeric' | 'decimal' | 'text' = 'numeric') => (
     <div>
       <label htmlFor={key}>{label}</label>
@@ -356,6 +375,13 @@ function WriteForm({ d, chain, signer, busy, act }: { d: Deployment; chain: Chai
         more after the sale, the buyer can take your whole strike without sending any bitcoin. You are left with only what that payer sent.
         Check that your wallet will not hand out the same unused address again.
       </p>
+      <TestOnly />
+      {floor && (
+        <p className="floorline">
+          <strong>Floor {usd(floor)} per BTC</strong>
+          <span>{price ? `BTC today ${usd(price)}` : 'BTC price not available'}</span>
+        </p>
+      )}
       <form onSubmit={submit} className="grid">
         {field('sats', 'Size in sats')}
         {field('strike', 'Strike in USDC', 'decimal')}

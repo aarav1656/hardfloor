@@ -7,6 +7,8 @@ import type { Deployment } from '../config.ts';
 import { parseHeader } from './btc.ts';
 import { buyWithXlm, deploy, friendbot, invoke, keypairSigner, trust, view } from './chain.ts';
 import { contractCode, explain } from './errors.ts';
+import { floorUsd, nearMarket, usd } from './floor.ts';
+import { btcPrice } from './price.ts';
 import {
   type Put, STATUS, addr, bytes, cashAsset, exerciseArgs, i128, money, relay, u32, u64, units, writeArgs,
 } from './puts.ts';
@@ -44,14 +46,16 @@ async function mustRefuse(contract: string, fn: string, args: xdr.ScVal[], code:
 export async function runDemo(d: Deployment, report: Report) {
   const writer = keypairSigner(Keypair.random().secret());
   const holder = keypairSigner(Keypair.random().secret());
-  const strike = units('1');
-  const premium = units('0.1');
 
   await Promise.all([friendbot(writer.address), friendbot(holder.address)]);
   report(0, { text: `Writer ${writer.address}. Holder ${holder.address}. Their keys live only in this tab.` });
 
+  // two puts of at most 60,000 sats at today's price, plus room for the price of the testnet USDC
+  const price = await btcPrice();
   const cash = cashAsset(d);
-  for (const [who, amount] of [[writer, '2'], [holder, '0.2']] as const) {
+  const most = nearMarket(60_000n, price);
+  const cost = (v: bigint) => String(Math.ceil(Number(v * 2n) / 1e7) + 1);
+  for (const [who, amount] of [[writer, cost(most.strike)], [holder, cost(most.premium)]] as const) {
     await trust(who, cash);
     report(1, { text: `${amount} USDC bought`, tx: (await buyWithXlm(who, cash, amount)).hash });
   }
@@ -61,6 +65,8 @@ export async function runDemo(d: Deployment, report: Report) {
   const payHeight = tip - (d.puts.min_conf - 1);
   const start = payHeight - 1;
   const [pay, other] = await strangerPayments(await blockHash(payHeight), 2);
+  const terms = [pay, other].map((p) => nearMarket(p.sats, price));
+  const { strike, premium } = terms[0];
   report(2, {
     text: `${pay.sats.toLocaleString('en-US')} sats to ${pay.address} in block ${payHeight}. This is a stranger's payment, not the holder's. It stands in for the holder's own.`,
     btc: pay.txid,
@@ -82,7 +88,7 @@ export async function runDemo(d: Deployment, report: Report) {
     u32(d.puts.min_conf),
     u64(maxAge),
     u32(d.puts.min_expiry_blocks),
-    i128(units('10')),
+    i128(units('1000')),
     u64(d.puts.challenge_secs),
   ]);
   report(3, { text: `Put contract ${puts.id}`, tx: puts.hash });
@@ -91,14 +97,18 @@ export async function runDemo(d: Deployment, report: Report) {
   const sellBy = Math.floor(Date.now() / 1000) + 3600;
   const ids: bigint[] = [];
   // the second put asks for one sat more than its stranger was paid
-  for (const [script, sats] of [[pay.script, pay.sats], [other.script, other.sats + 1n]] as const) {
+  for (const [i, script, sats] of [[0, pay.script, pay.sats], [1, other.script, other.sats + 1n]] as const) {
+    const { strike, premium } = terms[i];
     const sent = await invoke(writer, puts.id, 'write', writeArgs({ writer: writer.address, sats, strike, premium, script, sellBy, expiryHeight }));
     ids.push(sent.value as bigint);
-    report(4, { text: `Put ${sent.value}: ${sats.toLocaleString('en-US')} sats for ${money(strike)}, last block ${expiryHeight}`, tx: sent.hash });
+    report(4, {
+      text: `Put ${sent.value}: ${sats.toLocaleString('en-US')} sats for ${money(strike)}, a floor of ${usd(floorUsd(strike, sats))} per BTC (BTC today ${usd(price)}). Last block ${expiryHeight}.`,
+      tx: sent.hash,
+    });
   }
   const [a, b] = ids;
-  for (const id of ids)
-    report(5, { text: `Put ${id} bought for ${money(premium)}`, tx: (await invoke(holder, puts.id, 'buy', [u64(id), addr(holder.address)])).hash });
+  for (const [i, id] of ids.entries())
+    report(5, { text: `Put ${id} bought for ${money(terms[i].premium)}`, tx: (await invoke(holder, puts.id, 'buy', [u64(id), addr(holder.address)])).hash });
 
   const forged = Uint8Array.from(await header(payHeight));
   forged[76] ^= 1;

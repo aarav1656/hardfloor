@@ -10,7 +10,7 @@ export function savedAccount(): Signer | null {
   return secret ? keypairSigner(secret) : null;
 }
 
-/** Funds it with test XLM, adds the USDC trustline and buys 3 testnet USDC. */
+/** Funds it with test XLM, adds the USDC trustline and buys enough testnet USDC for a near market put. */
 export async function throwawayAccount(asset: Asset, sac: string, note: (text: string) => void): Promise<Signer> {
   let secret = sessionStorage.getItem(KEY);
   if (!secret) {
@@ -25,9 +25,9 @@ export async function throwawayAccount(asset: Asset, sac: string, note: (text: s
     note('Adding the USDC trustline');
     await trust(signer, asset);
   }
-  if ((held ?? 0n) < units('1')) {
+  if ((held ?? 0n) < units('30')) {
     note('Buying testnet USDC');
-    await buyWithXlm(signer, asset, '3');
+    await buyWithXlm(signer, asset, '60');
   }
   return signer;
 }
