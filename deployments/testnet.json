@@ -1,86 +1,86 @@
 {
   "network": "Test SDF Network ; September 2015",
   "rpc": "https://soroban-testnet.stellar.org",
-  "deployed_at": "2026-12-27T20:23:56Z",
+  "deployed_at": "2026-12-27T20:44:01Z",
   "cash": {
     "sac": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
     "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
     "decimals": 7
   },
   "accounts": {
-    "deployer": "GBYLSVLN7MJZEATMHVPD4QCB6MR6OU27TIHXOPIGVFG7MFY367CDQNDH",
-    "writer": "GDLWDMDFIO6VLUYRVKYJNYCYDMJIISYZBQ5CF2RMACO3HSX4LAOOBR7L",
-    "holder": "GBT2W5BKDQK4LERR3ET7XZBHDD3MRMHNCS25NZJAT7N7CFIZGGIEMWLP",
-    "relayer": "GD4AWRHDKEDKVETKP5IIRTWOKPLFI3SIKK6WM34KERBCH5M4SCXOWWAD"
+    "deployer": "GC5M2DZZANMBRIMEY4CDKRBMRXHSX2IZYSVHRBZP2C24P5O4PPHX7FHU",
+    "writer": "GAIVSOVVFHFQUC7G3U52EDVD35HJQ7JPU7TRSKREJODVRCMJH627NBM6",
+    "holder": "GDHI4DRVS6MZXETRZUTAERI76TSWCF2Q4YROAVCXUT7K33KAQJRL2RY5",
+    "relayer": "GD3JV6S6BK4ONPYEIFRI6ZZJSN2XTI67FRRMPIWOFODCCSRGMNNSKHRF"
   },
   "steps": [
     {
       "step": "writer trusts testnet USDC",
-      "hash": "5e075cb75cf2077f32e926f2054230c8f3901998c69b79997273819b17d43cb2"
+      "hash": "79472d766650920cd3ece36acffafd1d578de0d28bc0a313ac39b0c7789f6968"
     },
     {
       "step": "holder trusts testnet USDC",
-      "hash": "0d17d963775d6a8ef7379339b12742bd017ebc3f08e578111376561f95cc2c6e"
+      "hash": "34873f1f61f1187cc07e2bd443f5e904b09e7817aab20c46eb1d848e8fc8b2c1"
     },
     {
       "step": "writer buys 60 USDC with XLM on the DEX",
-      "hash": "da8ef8b981b3f95a7cb5eae42f02f089b777eb829648fe391c620100591549a8"
+      "hash": "457c8adb87e525a20481e09b59a42d80c0238c2e70f448029cc50b17f79a7757"
     },
     {
       "step": "holder buys 3 USDC with XLM on the DEX",
-      "hash": "5fc85132851d80ee21e9ba6c00b10a3313e3d84e1c6fc5502ca7e96f6cee9aaa"
+      "hash": "2f347e8326c9aadef45339c77e72885583710f4292b9427035fe48d529b1e6b8"
     },
     {
-      "step": "deploy headers, checkpoint at block 981872",
-      "hash": "831bad687ba7f0ecbda9ef3b2f45f4f5c1b0a31a7f1e2e433fbb7e2a16752f5b"
+      "step": "deploy headers, checkpoint at block 981875",
+      "hash": "c9e6aaa4b42e34b9b6239cf68b96bd6f76bd1b1dffaed87e8957bfb034b0296d"
     },
     {
       "step": "deploy puts",
-      "hash": "affe4880d3892d261ce1b547860681029e0502547a3b1d0bde561e5b2a75e6aa"
+      "hash": "3e71841d5da78818abc9d5e52e98d0ea6c861416c6b44680d56c008345fcc7c2"
     },
     {
       "step": "deploy drill puts (1 block expiry, 60 s challenge)",
-      "hash": "6ff01df2319473bc18ead1346f393f34c10d13a6ad5ef97bb1a31395baac8241"
+      "hash": "f1daca9ad3f2f4bb89beabe483e618dea332655f730f539637ce40177610b59a"
     },
     {
-      "step": "writer writes put A: 2599245 sats",
-      "hash": "bc1fb8e53f9b64c120093c747f63f88c72d7836f4b6696a4490ed48d157d3168"
+      "step": "writer writes put A: 3004000 sats",
+      "hash": "6fa1f3196b64385376401e579748ce6d828b3b07ec5a951f5bda9adcaec06b13"
     },
     {
       "step": "writer writes put B: 1 sat more than was paid",
-      "hash": "b491cac3f9923bfff3fd7c86deb7d677b6f0066aaca8d65625fc56e5cc93eda7"
+      "hash": "0911bf583840a747794679a2fa782421b09ee533372c44cca1ebee0143858964"
     },
     {
       "step": "writer writes a drill put nobody will pay",
-      "hash": "abe2dfb53ec9e8ae5365c85ce69eb127921d8e9aa82f3b8a0ac3920b71b00004"
+      "hash": "c3b8951af9162a5ca229fba84d3e38b6f08b0ffeac47232e64c1e921c50eacf0"
     },
     {
       "step": "forged header: one nonce bit changed",
       "refused": "Error(Contract, #5)"
     },
     {
-      "step": "relay blocks 981873 to 981876",
-      "hash": "2331ef9dc590b43e13575bde660a63d281992aea721b58c2cd1aaa4501997aac"
+      "step": "relay blocks 981876 to 981879",
+      "hash": "6d5427e582527c56257cf032f6562989531f07e3a7f70f15e6838c3b7b275fcf"
     },
     {
       "step": "holder buys put A",
-      "hash": "3764d93e32ae7b93d09d57cffa6836d8858e28db75219fc27b55f53fd6f3008b"
+      "hash": "1595383a820bbca17ff7a67069db3f135cb01fa3c20fafb9fdeb9504ee40c919"
     },
     {
       "step": "holder buys put B",
-      "hash": "5f422eb2e784ccb5d9f42494db3520e33d5ae783a8633ff7d2025a6046fe1b77"
+      "hash": "9eca865cbc90c990b377768e94c96983a7569a37c4f0b46b61ca888690345c0d"
     },
     {
       "step": "holder buys put drill",
-      "hash": "fb618f814b52e9edf76f82088d46035c4d2fbf3e692ac6e075340679f22d8697"
+      "hash": "498613c49110bcaff9676243f7bdb1ce408e0728c679c996bf3e4b88e736912f"
     },
     {
       "step": "early reclaim: the chain is not past expiry",
       "refused": "Error(Contract, #117)"
     },
     {
-      "step": "relay blocks 981877 to 981884",
-      "hash": "e339b27723e4aaac569370e0235e840d505be431a5df1b25a933c0040f75e24e"
+      "step": "relay blocks 981880 to 981887",
+      "hash": "c400df09d27ad0221425891ee0de9aea4721ee919f07ad217892ca63e45588d1"
     },
     {
       "step": "wrong amount: put B asks 1 sat more",
@@ -92,7 +92,7 @@
     },
     {
       "step": "a third party proves the payment for put A",
-      "hash": "99b29317dee54e7ff997ecf22892d384cb2e67d8086ed1efc3cb4642f21d7ebd"
+      "hash": "6ca2281b42cc65fccf9b9e5253e404e793236ed75aed3d6d9e7f1ffaa2de9e03"
     },
     {
       "step": "replay: put A again",
@@ -108,7 +108,7 @@
     },
     {
       "step": "start the reclaim challenge",
-      "hash": "09865616499a3868596ad741c8330afe83f4bc292ff5d8fda5a0b3fa5e370e3f"
+      "hash": "54f5fabc7d9725b1380e932c1df1650abbf1c67916d8ecd9e88e0adcdd6444d7"
     },
     {
       "step": "early reclaim: challenge still open",
@@ -116,21 +116,21 @@
     },
     {
       "step": "writer reclaims the drill put",
-      "hash": "59b98260952821a5b060cc350c37457ccdabbe88fb1295114d4e48302ae81ef8"
+      "hash": "9f8199160834615851380bef3acb1511a8acfd345933b31b5cce1f34eee764c0"
     }
   ],
   "headers": {
-    "id": "CCXV5UVUMNKVPBTYPQDZA4FSOB7VB66FBYPBDHTTZQEJAHQ55X6L7S6S",
-    "wasm_hash": "7d665229a7b1223a601503b38d84e45dd1d86a50004dd7d0209812710284d8bd",
+    "id": "CBV4F4E3K6DR6KC7JLI53NXE7PFZKKYKRQKRFL7O4EDA4SLMKFBNJ7HD",
+    "wasm_hash": "6132f326df54f445c795036d462283c10f1937afd8e77b5c2d2f86294e8b6651",
     "checkpoint": {
-      "height": 981872,
-      "hash": "00000000000000000000b103e8d6c71c3a3bc7da58c3c8432b213a2749875856",
-      "header": "0080be21512051bece1ff33fdf1b57883544f10d928aef47317e00000000000000000000f1e9c07106ba7c8a725b392b2f679bc897f3042bce508e2b4db4f7fddab86d6d114d316bda3802175f31940c"
+      "height": 981875,
+      "hash": "00000000000000000002238327463adce3e89557b917234bd85084ccdeaba7df",
+      "header": "00800120d74c4a8bd42f24ae71120093a0bc7d846704e70d579d000000000000000000001a68fb881125d509c18eef8c5021065d606c258a1e08167d05ca9149c2171a6fd85b316bda38021707e32602"
     }
   },
   "puts": {
-    "id": "CCCJXC6FPAXBGQB63ESKIJRI22EFVIF5DEKNIESUAJLT7CBR5CDXEGMJ",
-    "wasm_hash": "47a1fb1c4e822ae2113ffb7a8d484da4dc5f23eeb23911bf41313cc4433bc65a",
+    "id": "CDK7OWIQBUUQJWZJSACE4UOT76ANDX4JOJ2BMFJRBNAFLEE5R4CMFLN5",
+    "wasm_hash": "22f8eb8198f400babb87865469123110419a06e51cc666f13af70a3fc205c26a",
     "min_conf": 6,
     "max_tip_age_secs": 14400,
     "min_expiry_blocks": 36,
@@ -138,25 +138,25 @@
     "challenge_secs": 86400
   },
   "drill_puts": {
-    "id": "CAGOYK4AWQLGSSFY2X2PMJI76BVK6FLDUELEZO57QQ3XNHOQ4VOEQAQL",
+    "id": "CBH6VPBB5IPMFWQUU2H2GH3VEGLWFNN7Z2WZJS5WHXEUIXBUFAUCHIQH",
     "min_expiry_blocks": 1,
     "challenge_secs": 60
   },
   "demo": {
     "payments": [
       {
-        "txid": "0de1d8ed1bf4d5c7261475618ab273b9c0b5d964675e425e8df48aa06a6f5c51",
-        "height": 981877,
-        "value": 2599245,
-        "script": "00140bc746dad4e60f57829fd7346331b3145a3a9e5d",
-        "address": "bc1qp0r5dkk5uc840q5l6u6xxvdnz3dr48jag23set"
+        "txid": "926c1d16274cd06485cb209db4f54cf9c4d73547c300eee50d58845eb64d7e21",
+        "height": 981880,
+        "value": 3004000,
+        "script": "0014cc056e09f26759247340e4eb5c5ee025e9e30beb",
+        "address": "bc1qeszkuz0jvavjgu6qun44chhqyh57xzlteyzfma"
       },
       {
-        "txid": "0f65a0a407a117a4e1d06baf8a6718dbf93240decfa8ddc57ed120e8a3026397",
-        "height": 981877,
-        "value": 398844,
-        "script": "0014cb562cafaaa7969720a27cfe6bfa81286b213042",
-        "address": "bc1qedtzeta257tfwg9z0nlxh75p9p4jzvzzmzjtxk"
+        "txid": "4ffbf799e2c1a3a347cf8863f7788c3e41c635e965b134668b81cafa4972be47",
+        "height": 981880,
+        "value": 414178,
+        "script": "001417808095d54466332e0e75af272fab05277f1759",
+        "address": "bc1qz7qgp9w4g3nrxtswwkhjwtatq5nh796e4spsvv"
       }
     ],
     "payments_are": "real mainnet transactions by strangers, not by the demo holder",
