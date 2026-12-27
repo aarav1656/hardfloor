@@ -59,7 +59,7 @@ for step in json.loads(os.environ["E2E_STEPS"]):
     elif action == "shot":
         size = cdp("Page.getLayoutMetrics")["cssContentSize"]
         data = cdp("Page.captureScreenshot", captureBeyondViewport=True, clip={"x": 0, "y": 0, "width": WIDTH, "height": size["height"], "scale": 1})["data"]
-        with open("/tmp/hf-shots/%s-%d.png" % (args[0], WIDTH), "wb") as f:
+        with open("%s/%s-%d.png" % (os.environ.get("E2E_SHOTS", "evidence"), args[0], WIDTH), "wb") as f:
             f.write(base64.b64decode(data))
         over = js("document.documentElement.scrollWidth - document.documentElement.clientWidth")
         if over > 0:

@@ -9,7 +9,7 @@ import time
 
 URL = os.environ.get("E2E_URL", "http://localhost:4178")
 WIDTH = int(os.environ.get("E2E_WIDTH", "1200"))
-SHOTS = os.environ.get("E2E_SHOTS", "/tmp/hf-shots")
+SHOTS = os.environ.get("E2E_SHOTS", "evidence")
 exec(open(os.path.join(os.getcwd(), "e2e", "console.py")).read())
 
 

@@ -32,7 +32,7 @@ const CONTRACT: Record<number, string> = {
   117: 'The put has not expired yet.',
   118: 'Reclaim has already been started.',
   119: 'Reclaim has not been started.',
-  120: 'The 24 hour challenge is still running.',
+  120: 'The challenge period is still running.',
   121: 'There is nothing to withdraw.',
   122: 'The contract settings are not valid.',
 };
