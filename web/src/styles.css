@@ -30,28 +30,22 @@ a { color: inherit; }
 main { max-width: 1128px; margin: 0 auto; padding: 40px 16px 64px; }
 .lede { max-width: 640px; font-size: 19px; color: var(--muted); }
 
-.scene { margin: 32px 0 48px; border: 2px solid var(--ink); }
-.sky { background: var(--slab); padding: 24px clamp(12px, 3vw, 32px) 20px; }
-.height-label { margin: 0; font: 400 13px var(--mono); color: var(--muted); }
-.height { margin: 0 0 0.12em; font-size: clamp(64px, 17vw, 200px); line-height: 0.95; font-weight: 900; font-stretch: 125%; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
-.stamp { display: flex; flex-wrap: wrap; gap: 2px 16px; font: 400 12px var(--mono); color: var(--muted); margin: 8px 0 24px; min-height: 18px; }
-.hash { overflow-wrap: anywhere; }
-.floor { height: 34px; background: repeating-linear-gradient(135deg, var(--floor) 0 14px, var(--ink) 14px 28px); border-block: 4px solid var(--ink); }
-.ground { background: var(--ink); color: var(--slab); padding: 20px clamp(12px, 3vw, 32px); }
-.under { margin: 12px 0 0; font-size: 14px; color: #c9c5b8; }
-.lane { display: grid; grid-template-columns: minmax(0, 1fr) minmax(64px, 2fr) minmax(0, 1fr); align-items: center; gap: 12px; }
-.end { border: 2px solid currentColor; padding: 8px 10px; font-weight: 600; font-size: 14px; line-height: 1.3; }
-.track { position: relative; height: 40px; border-bottom: 2px dashed currentColor; }
-.token { position: absolute; bottom: 4px; left: 0; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #fff; animation: go 4s ease-in-out infinite; }
-.token.btc { background: var(--btc); }
-.token.usdc { background: var(--usdc); animation-name: come; animation-delay: 2s; animation-fill-mode: backwards; }
-@keyframes go { 0% { left: 0; } 45%, 100% { left: calc(100% - 32px); } }
-@keyframes come { 0% { left: calc(100% - 32px); } 45%, 100% { left: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .token { animation: none; left: calc(100% - 32px); }
-  .token.usdc { left: 0; }
-}
-
+.receipt { margin: 0 0 40px; border: 2px solid var(--ink); }
+.above { background: var(--slab); padding: 20px clamp(12px, 3vw, 32px); }
+.below { background: var(--ink); color: var(--slab); padding: 20px clamp(12px, 3vw, 32px); }
+.eyebrow, .unit { margin: 0; font-weight: 600; }
+.big { margin: 4px 0 0; font-size: clamp(44px, 10vw, 112px); line-height: 1; font-weight: 900; font-stretch: 118%; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.paid { margin: 0 0 12px; font-size: clamp(24px, 4vw, 40px); line-height: 1.15; font-weight: 800; font-stretch: 115%; }
+.floor { height: 26px; background: repeating-linear-gradient(135deg, var(--floor) 0 14px, var(--ink) 14px 28px); border-block: 4px solid var(--ink); }
+.moved { display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr); gap: 6px 16px; margin: 16px 0 0; }
+.moved dt { font-weight: 700; font-size: 14px; }
+.moved dd { margin: 0; font: 400 13px/1.6 var(--mono); overflow-wrap: anywhere; }
+.note { display: block; font-family: var(--sans); color: var(--muted); }
+.testonly { margin: 8px 0; font-weight: 700; font-size: 14px; color: var(--bad); }
+.below .testonly { color: var(--floor); }
+.address .testonly { font-family: var(--sans); }
+.floorline { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
+.floorline strong { font-size: 20px; font-stretch: 112%; }
 .steps { list-style: none; padding: 0; margin: 0 0 32px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; counter-reset: step; }
 .steps li { border-top: 4px solid var(--ink); padding-top: 12px; }
 .steps li::before { counter-increment: step; content: counter(step); font: 600 13px var(--mono); }
@@ -72,7 +66,8 @@ button:disabled { opacity: 0.6; cursor: progress; }
 @media (max-width: 560px) {
   .facts { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .facts dd { margin-bottom: 8px; }
-  .end { font-size: 12px; padding: 6px; }
+  .moved { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .moved dd { margin-bottom: 8px; }
 }
 .cta { display: inline-block; font-weight: 700; padding: 12px 20px; border: 2px solid var(--ink); background: var(--floor); text-decoration: none; }
 button.plain { background: transparent; }

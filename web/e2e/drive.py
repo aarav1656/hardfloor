@@ -46,7 +46,7 @@ drain_events()
 cdp("Emulation.setDeviceMetricsOverride", width=WIDTH, height=900, deviceScaleFactor=1, mobile=WIDTH < 500)
 cdp("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "reduce"}])
 cdp("Page.navigate", url=URL + "/")
-wait("/\\d{3},\\d{3}/.test(document.querySelector('.height')?.textContent ?? '')")
+wait("!!document.querySelector('.receipt .big') && /USD/.test(document.querySelector('.receipt .big').textContent)")
 check("overview")
 
 for page, ready in (("try", "!!document.querySelector('.run li')"), ("puts", "/All puts|deployments/.test(document.querySelector('main').innerText)")):

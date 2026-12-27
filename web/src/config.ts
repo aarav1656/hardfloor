@@ -18,4 +18,12 @@ export type Deployment = {
     challenge_secs: number;
   };
   cash: { sac: string; asset: string; decimals: number };
+  /** the recorded run scripts/demo.sh leaves behind */
+  demo?: {
+    payments: { txid: string; height: number; value: number }[];
+    put_exercised: number;
+    payout_tx?: string;
+    put_on_sale?: { id: number };
+    price?: { btc_usd: number | string; at: string; block_height: number };
+  };
 };

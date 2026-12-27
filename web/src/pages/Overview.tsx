@@ -1,57 +1,20 @@
-import { minutesAgo, useBitcoinTip } from '../lib/tip.ts';
+import { TestOnly } from '../ui.tsx';
+import { Showcase } from './Showcase.tsx';
 
 export function Overview() {
-  const { tip, error } = useBitcoinTip();
   return (
     <>
       <h1>A dollar floor for your bitcoin.</h1>
+      <Showcase />
       <p className="lede">
         Lock in a price now. If bitcoin falls below it, send your coins to the writer's own Bitcoin address and a Stellar
         contract pays you that price in USDC. If it does not fall, keep your coins.
       </p>
-
       <p className="row">
         <a className="cta" href="#/try">
           Run a whole put on testnet
         </a>
       </p>
-
-      <figure className="scene" aria-label="How a put is used">
-        <div className="sky">
-          <p className="height-label">Bitcoin mainnet, block</p>
-          <p className="height" aria-live="polite">
-            {tip ? tip.height.toLocaleString('en-US') : '······'}
-          </p>
-          <p className="stamp">
-            {tip ? (
-              <>
-                <span className="hash">{tip.header.hash}</span>
-                <span>found {minutesAgo(tip.header.time)} min ago</span>
-              </>
-            ) : (
-              <span>{error ?? 'Reading the tip from two public sources'}</span>
-            )}
-          </p>
-          <div className="lane">
-            <span className="end">Your bitcoin</span>
-            <span className="track">
-              <span className="token btc" aria-hidden="true">₿</span>
-            </span>
-            <span className="end">Writer's own Bitcoin address</span>
-          </div>
-        </div>
-        <div className="floor" aria-hidden="true" />
-        <div className="ground">
-          <div className="lane back">
-            <span className="end">You</span>
-            <span className="track">
-              <span className="token usdc" aria-hidden="true">$</span>
-            </span>
-            <span className="end">USDC locked in a Stellar contract</span>
-          </div>
-          <p className="under">The floor: the writer locks the full strike before you pay the premium.</p>
-        </div>
-      </figure>
 
       <ol className="steps">
         <li>
@@ -68,6 +31,7 @@ export function Overview() {
             Below the strike, pay the bitcoin to the writer's address and hand the contract the proof. It checks the proof
             of work itself. No price feed, no bridge, nobody holds your coins.
           </p>
+          <TestOnly />
         </li>
       </ol>
 
