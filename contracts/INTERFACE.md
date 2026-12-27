@@ -109,6 +109,7 @@ Rules:
 - `buy` needs all of: status Open, `now <= sell_by`, `now - tip.time <= max_tip_age_secs`, `tip.height + min_expiry_blocks <= expiry_height <= tip.height + 4320`, `open_strike + strike <= max_open_strike`.
 - `exercise` needs: status Sold, `bought_height < height <= expiry_height`, `min_conf` confirmations, one output with `script == btc_script` and `value >= sats`, and that outpoint unused. It works until `reclaim` succeeds.
 - **Last safe block for the holder is `expiry_height`.** A payment mined later never counts.
+- **The writer's script must receive nothing but this put's exercise.** The contract proves that a payment was made, not who made it. Anyone's payment of at least `sats` to `btc_script`, in a block after `bought_height` and up to `expiry_height`, pays the strike to the holder. That includes a payment already mined but above the header chain's tip at purchase. So the writer must use a new address, never give it to anyone else, and check that the wallet will not hand the same unused address out again. A write form must refuse an address with any confirmed or mempool history. The demo relies on exactly this property: its payments are strangers' transactions.
 
 Errors (`puts`, numbered from 101 so they never collide with `headers` codes):
 

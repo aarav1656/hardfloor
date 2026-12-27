@@ -37,6 +37,11 @@ const view = (id, ...args) =>
   );
 
 async function main() {
+  // demo.sh writes the last section only after every step has passed
+  if (!record.demo) {
+    check(false, `${path} is incomplete: scripts/demo.sh is still running or stopped before the end`);
+    return;
+  }
   console.log("transactions (Horizon testnet)");
   const hashed = record.steps.filter((s) => s.hash);
   check(hashed.length > 10, "the record has transactions", `${hashed.length}`);
@@ -44,6 +49,16 @@ async function main() {
     const res = await fetch(`${HORIZON}/transactions/${s.hash}`, { signal: AbortSignal.timeout(30_000) });
     const tx = res.ok ? await res.json() : null;
     check(tx?.successful === true, s.step, s.hash);
+  }
+
+  const measured = JSON.parse(readFileSync(new URL("deployments/measurements.json", root)));
+  console.log("\nmeasured resources (scripts/measure.sh)");
+  for (const [name, m] of Object.entries(measured)) {
+    if (!m.hash) continue;
+    const res = await fetch(`${HORIZON}/transactions/${m.hash}`, { signal: AbortSignal.timeout(30_000) });
+    const tx = res.ok ? await res.json() : null;
+    check(tx?.successful === true && Number(tx.fee_charged) === m.fee_charged_stroops,
+      `${name}: ${m.instructions} instructions, ${m.fee_charged_stroops} stroops`, m.hash);
   }
 
   console.log("\ncontract code (compared with target/, built by: stellar contract build)");

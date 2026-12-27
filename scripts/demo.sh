@@ -14,10 +14,12 @@ cd "$(dirname "$0")/.."
 export PATH="/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:$PATH"
 
 case ${1:-} in
-  "") OUT=.stellar/demo.json ;;
-  --record) OUT=deployments/testnet.json ;;
+  "") FINAL=.stellar/demo.json ;;
+  --record) FINAL=deployments/testnet.json ;;
   *) echo "usage: $0 [--record]" >&2; exit 2 ;;
 esac
+# built up here and moved to $FINAL only after every step has passed
+OUT=.stellar/record.partial.json
 
 NET=testnet
 USDC=USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5
@@ -216,6 +218,7 @@ eq "$(cash_of writer)" $((BEFORE + STRIKE)) "writer got the strike back"
 record --argjson p "$(data '[.payments[] | {txid, height, value, script, address}]')" --argjson a "$A" --argjson b "$B" --argjson d "$D" \
   '.demo = {payments: $p, payments_are: "real mainnet transactions by strangers, not by the demo holder",
     put_exercised: $a, put_left_sold: $b, drill_put_reclaimed: $d}'
+mv "$OUT" "$FINAL"
 echo
-echo "done. record: $OUT"
-echo "check it: node scripts/verify.mjs $OUT"
+echo "done. record: $FINAL"
+echo "check it: node scripts/verify.mjs $FINAL"
