@@ -2,12 +2,13 @@ import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import type { Deployment } from '../config.ts';
 import { DEPLOYMENT } from '../deployment.ts';
 import { addressToScript, buildEvidence, displayHash, payingOutput, scriptToAddress } from '../lib/btc.ts';
-import { type Signer, invoke, trust } from '../lib/chain.ts';
+import { type Signer, invoke, trust, view } from '../lib/chain.ts';
 import { addressGate } from '../lib/gate.ts';
 import {
   type Put, STATUS, addr, cashAsset, contractTip, exerciseArgs, getPut, i128, listPuts, money, relay, u32, u64, units, writeArgs,
 } from '../lib/puts.ts';
-import { blockHash, evidenceFor, tipHeight } from '../lib/sources.ts';
+import { assertUnused, blockHash, evidenceFor, tipHeight } from '../lib/sources.ts';
+import { savedAccount, throwawayAccount } from '../lib/throwaway.ts';
 import { connectWallet } from '../lib/wallet.ts';
 import { NOT_DEPLOYED, TxLink, errorText, short } from '../ui.tsx';
 
@@ -37,7 +38,8 @@ export function Puts() {
 }
 
 function Desk({ d }: { d: Deployment }) {
-  const [signer, setSigner] = useState<Signer | null>(null);
+  const [signer, setSigner] = useState<Signer | null>(savedAccount);
+  const [held, setHeld] = useState<{ usdc: bigint | null; credit: bigint } | null>(null);
   const [puts, setPuts] = useState<Put[] | null>(null);
   const [chain, setChain] = useState<Chain | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -57,6 +59,15 @@ function Desk({ d }: { d: Deployment }) {
   useEffect(() => {
     refresh();
   }, [refresh]);
+  useEffect(() => {
+    setHeld(null);
+    if (!signer) return;
+    const who = [addr(signer.address)];
+    Promise.all([view<bigint>(d.cash.sac, 'balance', who).catch(() => null), view<bigint>(d.puts.id, 'credit', who)]).then(
+      ([usdc, credit]) => setHeld({ usdc, credit }),
+      (err) => setReadError(errorText(err)),
+    );
+  }, [signer, puts, d]);
 
   const act: Act = async (label, job) => {
     setBusy(label);
@@ -80,9 +91,18 @@ function Desk({ d }: { d: Deployment }) {
           {signer ? (
             <span className="mono">{short(signer.address)}</span>
           ) : (
-            <button onClick={() => act('Connect wallet', async () => setSigner(await connectWallet()))} disabled={!!busy}>
-              Connect wallet
-            </button>
+            <>
+              <button onClick={() => act('Connect wallet', async () => setSigner(await connectWallet()))} disabled={!!busy}>
+                Connect wallet
+              </button>
+              <button
+                className="plain"
+                disabled={!!busy}
+                onClick={() => act('Throwaway account', async (note) => setSigner(await throwawayAccount(cashAsset(d), d.cash.sac, note)))}
+              >
+                Use a throwaway testnet account
+              </button>
+            </>
           )}
           {signer && (
             <button className="plain" disabled={!!busy} onClick={() => act('USDC trustline', async () => (await trust(signer, cashAsset(d))).hash)}>
@@ -101,6 +121,12 @@ function Desk({ d }: { d: Deployment }) {
             Relay headers
           </button>
         </div>
+        {held && (
+          <p className="mono">
+            {held.usdc === null ? 'no USDC trustline' : money(held.usdc)}
+            {held.credit > 0n && `, ${money(held.credit)} waiting to be withdrawn`}
+          </p>
+        )}
         {chain && (
           <dl className="facts">
             <dt>Bitcoin tip, public sources</dt>
@@ -286,6 +312,7 @@ function WriteForm({ d, chain, signer, busy, act }: { d: Deployment; chain: Chai
     e.preventDefault();
     act('Write put', async () => {
       const script = addressToScript(f.address);
+      await assertUnused(scriptToAddress(script)!);
       const tip = await contractTip(d.headers.id);
       const blocks = Number(f.blocks);
       const hours = Number(f.hours);
@@ -312,7 +339,11 @@ function WriteForm({ d, chain, signer, busy, act }: { d: Deployment; chain: Chai
   return (
     <section className="card">
       <h2>Write a put</h2>
-      <p>You lock the strike in USDC now and are paid the premium when someone buys. Use a Bitcoin address of your own that no put has used.</p>
+      <p>You lock the strike in USDC now and are paid the premium when someone buys.</p>
+      <p className="warning">
+        <strong>Use a new Bitcoin address and give it to nobody.</strong> Any payment to it after the sale, from anyone, pays your strike to
+        the buyer. Check that your wallet will not hand out the same unused address again.
+      </p>
       <form onSubmit={submit} className="grid">
         {field('sats', 'Size in sats')}
         {field('strike', 'Strike in USDC', 'decimal')}

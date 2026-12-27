@@ -72,6 +72,25 @@ export async function headerRange(from: number, to: number): Promise<Uint8Array[
   return out;
 }
 
+type AddressStats = { chain_stats: { tx_count: number }; mempool_stats: { tx_count: number } };
+
+/**
+ * A put's address must be unused: any payment to it after the sale pays the strike to the holder.
+ * Every source that answers must report no confirmed and no mempool history.
+ */
+export async function assertUnused(address: string) {
+  const answers = await Promise.allSettled(
+    SOURCES.map(async (s) => {
+      const a = JSON.parse(await get(s, `/address/${address}`)) as AddressStats;
+      return a.chain_stats.tx_count + a.mempool_stats.tx_count;
+    }),
+  );
+  const counts = answers.flatMap((a) => (a.status === 'fulfilled' && Number.isSafeInteger(a.value) ? [a.value] : []));
+  if (!counts.length) throw new Error('Neither Bitcoin data source could check the address history. Try again.');
+  if (counts.some((n) => n > 0))
+    throw new Error('That address already has Bitcoin history. Use a new address that has never received anything.');
+}
+
 export type TxStatus = { confirmed: boolean; block_height?: number; block_hash?: string };
 
 export async function evidenceFor(txid: string): Promise<Evidence & { height: number }> {

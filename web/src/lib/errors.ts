@@ -1,7 +1,7 @@
 const CONTRACT: Record<number, string> = {
   2: 'The headers are not a whole number of 80-byte records.',
-  3: 'The first header does not connect to any block the contract knows.',
-  4: 'The new branch would replace more than 144 blocks.',
+  3: 'The first header does not connect to any block the contract knows within 144 blocks of its tip.',
+  4: 'That branch starts more than 144 blocks below the tip.',
   5: 'A header does not carry its stated proof of work.',
   6: 'A header states a difficulty the chain does not allow.',
   7: 'A header is older than the median of the last 11 blocks.',
@@ -34,6 +34,7 @@ const CONTRACT: Record<number, string> = {
   119: 'Reclaim has not been started.',
   120: 'The 24 hour challenge is still running.',
   121: 'There is nothing to withdraw.',
+  122: 'The contract settings are not valid.',
 };
 
 /** Contract error number inside a simulation failure, if there is one. */

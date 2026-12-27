@@ -75,6 +75,15 @@ for page, ready in (("try", "!!document.querySelector('.run li')"), ("puts", "/A
     js(f"location.hash = '#/{page}'")
     wait(ready)
     check(page)
+    if page == "try" and os.environ.get("E2E_RUN", "1") == "1":
+        js("[...document.querySelectorAll('main button')].find(b => b.textContent === 'Run the whole put').click()")
+        wait("!!document.querySelector('.success, .failure')", 900)
+        outcome = js("document.querySelector('.success, .failure').textContent")
+        print(outcome)
+        if not js("!!document.querySelector('.success')"):
+            errors.append("try: " + outcome)
+        print(js("[...document.querySelectorAll('.run p')].map(p => p.textContent).join('\\n')"))
+        check("try-done")
 
 for e in errors:
     print("FAIL", e)
