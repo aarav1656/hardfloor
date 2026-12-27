@@ -46,6 +46,7 @@ Behaviour:
 - A branch with no more work than the best chain is stored (30 days) and does not move the tip. Equal work keeps the current tip.
 - A branch may replace at most 144 blocks (`WINDOW`).
 - Best-chain headers are kept for at least 8192 blocks behind the tip, then removed.
+- A block dropped by a reorg is forgotten. To relay a branch built on one, send it from the last block the contract still has on its best chain (walk back comparing `header(h).hash` with a Bitcoin node).
 - `confirmations = tip.height - height + 1`.
 
 Errors (`headers`):
@@ -54,8 +55,8 @@ Errors (`headers`):
 |---|---|---|
 | 1 | BadCheckpoint | constructor input is inconsistent |
 | 2 | BadLength | headers is empty or not a multiple of 80 |
-| 3 | UnknownParent | first header does not link to a known block in the window |
-| 4 | ForkTooDeep | branch would replace more than 144 blocks |
+| 3 | UnknownParent | first header does not link to a block known within 144 blocks of the tip |
+| 4 | ForkTooDeep | a stored branch now starts more than 144 blocks below the tip |
 | 5 | BadPow | hash is above the target |
 | 6 | BadBits | nBits differs from the value the chain requires |
 | 7 | TimeTooOld | not above median time past of 11 |
