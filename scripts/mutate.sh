@@ -15,7 +15,7 @@ n=0
 run() { (cd "$work" && cargo test -p "$1" 2>&1); }
 
 mutate() { # crate, name, exact source text, replacement
-  local src="$work/contracts/$1/src/${5:-lib.rs}" out
+  local src="$work/contracts/${6:-$1}/src/${5:-lib.rs}" out
   n=$((n + 1))
   cp "$src" "$work/orig"
   FROM="$3" TO="$4" perl -0pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/' "$src"
@@ -48,6 +48,8 @@ mutate headers "proof depth equals the coinbase depth (CVE-2017-12842)" 'depth !
 mutate headers "64-byte transactions" 't.len() == 64 || ' ''
 mutate headers "coinbase argument is a coinbase" 'is_some_and(|c| c.coinbase)' 'is_some()'
 mutate headers "both branches reach the Merkle root" '|| root(txid, &branch, pos) != merkle_root' ''
+mutate puts "a large payment transaction is provable" 'const MAX_TX_BYTES: u32 = 120 * 1024;' 'const MAX_TX_BYTES: u32 = 32 * 1024;' lib.rs headers
+mutate puts "outputs are returned within the memory limit" 'parsed.outputs.chunks(64)' 'parsed.outputs.chunks(1 << 20)' lib.rs headers
 mutate headers "retarget clamp" '.clamp(TARGET_TIMESPAN / 4, TARGET_TIMESPAN * 4)' '.max(1)' btc.rs
 
 # ---- puts: who gets the money and when
@@ -55,8 +57,13 @@ mutate puts "one put per script" 'if env.storage().persistent().has(&script_key)
 mutate puts "stale tip" 'if now.saturating_sub(tip.time as u64) > c.max_tip_age_secs {' 'if false {'
 mutate puts "enough blocks left at purchase" 'if put.expiry_height < tip.height.saturating_add(c.min_expiry_blocks) {' 'if false {'
 mutate puts "tenor inside header retention" 'if put.expiry_height > tip.height.saturating_add(MAX_TENOR) {' 'if false {'
-mutate puts "open strike cap" 'if open > c.max_open_strike {' 'if false {'
-mutate puts "payment after purchase" 'if height <= put.bought_height {' 'if false {'
+mutate puts "open strikes past the cap need more confirmations" 'put.conf = c.min_conf.saturating_mul(steps);' 'put.conf = c.min_conf;'
+mutate puts "confirmation ceiling" 'if put.conf > MAX_TENOR / 2 {' 'if false {'
+mutate puts "exercise needs the confirmations of the put" '&put.conf,' '&config(&env).min_conf,'
+mutate puts "script keyed by writer" 'Key::Script(writer.clone(), btc_script.clone())' 'Key::Script(env.current_contract_address(), btc_script.clone())'
+mutate puts "outpoint keyed by writer" 'Key::Outpoint(put.writer.clone(),' 'Key::Outpoint(env.current_contract_address(),'
+mutate puts "a block that joined the chain after the purchase counts" ' && headers.header(&height).first_seen <= put.bought_at' ''
+mutate puts "payment after purchase" 'if height <= put.bought_height && headers.header(&height).first_seen <= put.bought_at {' 'if false {'
 mutate puts "payment by expiry" 'if height > put.expiry_height {' 'if false {'
 mutate puts "payment covers the sats" 'out.value < put.sats || ' ''
 mutate puts "payment goes to the put script" ' || out.script != put.btc_script' ''
@@ -65,7 +72,8 @@ mutate puts "outpoint counts once" 'if env.storage().persistent().has(&key) {
                 spent = true;'
 mutate puts "a put pays once" 'put.status = Status::Exercised;' ''
 mutate puts "strike goes to the holder" 'pay(&env, &holder, put.strike);' 'pay(&env, &put.writer, put.strike);'
-mutate puts "no reclaim before expiry" 'if tip.height < put.expiry_height.saturating_add(c.min_conf) {' 'if false {'
+mutate puts "no reclaim before expiry" 'if tip.height < put.expiry_height.saturating_add(put.conf) {' 'if false {'
+mutate puts "reclaim waits for the confirmations of the put" 'put.expiry_height.saturating_add(put.conf)' 'put.expiry_height.saturating_add(c.min_conf)'
 mutate puts "reclaim waits out the challenge" 'if env.ledger().timestamp() < put.reclaim_at {' 'if false {'
 mutate puts "reclaim needs a started challenge" 'if put.reclaim_at == 0 {
             panic_with_error!(&env, Error::ReclaimNotStarted);' 'if false {

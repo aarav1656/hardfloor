@@ -12,7 +12,12 @@
 //! At 6 confirmations and a 3.125 BTC subsidy that forgoes 18.75 BTC. If nobody
 //! has relayed for so long that the branch can cross a retarget, its difficulty
 //! can be at most 4 times lower, so never less than 4.6875 BTC. A cap of 10,000
-//! USDC is under that at any price above 2,134 USD per BTC.
+//! USDC is under that at any price above 2,134 USD per BTC, and above 4,267 USD
+//! after the subsidy halves at block 1,050,000.
+//!
+//! The cap is the price of one step, not a ceiling on the market: each further
+//! cap's worth of open strikes needs `min_conf` more blocks, so a forged branch
+//! of k * `min_conf` blocks settles at most k caps.
 
 use soroban_sdk::{
     contract, contractclient, contracterror, contractevent, contractimpl, contracttype,
@@ -79,6 +84,9 @@ pub struct Put {
     pub sell_by: u64,
     pub expiry_height: u32,
     pub bought_height: u32,
+    pub bought_at: u64,
+    /// confirmations a payment needs, set by buy
+    pub conf: u32,
     pub reclaim_at: u64,
     pub status: Status,
 }
@@ -121,9 +129,22 @@ pub struct TxInfo {
     pub outputs: Vec<TxOut>,
 }
 
+#[contracttype]
+#[derive(Clone)]
+pub struct HeaderInfo {
+    pub height: u32,
+    pub hash: BytesN<32>,
+    pub merkle_root: BytesN<32>,
+    pub time: u32,
+    pub bits: u32,
+    pub work: u128,
+    pub first_seen: u64,
+}
+
 #[contractclient(name = "HeadersClient")]
 pub trait HeadersInterface {
     fn tip(env: Env) -> Tip;
+    fn header(env: Env, height: u32) -> HeaderInfo;
     fn verify(
         env: Env,
         tx: Bytes,
@@ -143,8 +164,8 @@ enum Key {
     Count,
     OpenStrike,
     Put(u64),
-    Script(Bytes),
-    Outpoint(BytesN<32>, u32),
+    Script(Address, Bytes),
+    Outpoint(Address, BytesN<32>, u32),
     Credit(Address),
 }
 
@@ -315,7 +336,7 @@ impl Puts {
         if !standard(&btc_script) {
             panic_with_error!(&env, Error::BadScript);
         }
-        let script_key = Key::Script(btc_script.clone());
+        let script_key = Key::Script(writer.clone(), btc_script.clone());
         if env.storage().persistent().has(&script_key) {
             panic_with_error!(&env, Error::ScriptUsed);
         }
@@ -338,6 +359,8 @@ impl Puts {
             sell_by,
             expiry_height,
             bought_height: 0,
+            bought_at: 0,
+            conf: 0,
             reclaim_at: 0,
             status: Status::Open,
         };
@@ -384,13 +407,18 @@ impl Puts {
             panic_with_error!(&env, Error::ExpiryTooFar);
         }
         let open = open_strike(&env).saturating_add(put.strike);
-        if open > c.max_open_strike {
+        // each further cap's worth of open strikes needs min_conf more blocks, so
+        // a forged branch never pays more than one cap per min_conf blocks
+        let steps = u32::try_from((open - 1) / c.max_open_strike + 1).unwrap_or(u32::MAX);
+        put.conf = c.min_conf.saturating_mul(steps);
+        if put.conf > MAX_TENOR / 2 {
             panic_with_error!(&env, Error::CapExceeded);
         }
         live(&env);
         env.storage().instance().set(&Key::OpenStrike, &open);
         put.holder = Some(holder.clone());
         put.bought_height = tip.height;
+        put.bought_at = now;
         put.status = Status::Sold;
         save(&env, &Key::Put(id), &put);
         pull(&env, &holder, put.premium);
@@ -413,21 +441,22 @@ impl Puts {
         let Some(holder) = put.holder.clone().filter(|_| put.status == Status::Sold) else {
             panic_with_error!(&env, Error::NotSold)
         };
-        if height <= put.bought_height {
-            panic_with_error!(&env, Error::BlockBeforePurchase);
-        }
         if height > put.expiry_height {
             panic_with_error!(&env, Error::BlockAfterExpiry);
         }
-        let c = config(&env);
-        let info = HeadersClient::new(&env, &c.headers).verify(
+        let headers = HeadersClient::new(&env, &config(&env).headers);
+        // a block that joined the best chain after the purchase replaced an older one
+        if height <= put.bought_height && headers.header(&height).first_seen <= put.bought_at {
+            panic_with_error!(&env, Error::BlockBeforePurchase);
+        }
+        let info = headers.verify(
             &tx,
             &branch,
             &pos,
             &height,
             &coinbase,
             &coinbase_branch,
-            &c.min_conf,
+            &put.conf,
         );
         let mut spent = false;
         let mut found = None;
@@ -435,7 +464,7 @@ impl Puts {
             if out.value < put.sats || out.script != put.btc_script {
                 continue;
             }
-            let key = Key::Outpoint(info.txid.clone(), vout as u32);
+            let key = Key::Outpoint(put.writer.clone(), info.txid.clone(), vout as u32);
             if env.storage().persistent().has(&key) {
                 spent = true;
                 continue;
@@ -537,13 +566,13 @@ impl Puts {
         credit_of(&env, &who)
     }
 
-    pub fn script_used(env: Env, btc_script: Bytes) -> bool {
-        env.storage().persistent().has(&Key::Script(btc_script))
+    pub fn script_used(env: Env, writer: Address, btc_script: Bytes) -> bool {
+        env.storage().persistent().has(&Key::Script(writer, btc_script))
     }
 
     fn require_expired(env: &Env, c: &Config, put: &Put) {
         let tip = HeadersClient::new(env, &c.headers).tip();
-        if tip.height < put.expiry_height.saturating_add(c.min_conf) {
+        if tip.height < put.expiry_height.saturating_add(put.conf) {
             panic_with_error!(env, Error::NotExpired);
         }
     }

@@ -8,9 +8,11 @@ Source of truth for the web and script lanes. Soroban, soroban-sdk =30.0.0, test
 
 1. `verify` and `exercise` take two more arguments, `coinbase` and `coinbase_branch`. A block header does not state its Merkle depth, so the depth has to be proven. The contract proves the coinbase at position 0 and requires the payment branch to have the same length. A 64-byte `tx` or `coinbase` is also rejected.
 2. `verify` and `exercise` take `height: u32` in place of `block_hash`. The contract keeps the best chain by height, so no per-hash index is written for every header.
-3. `max_open_strike` is enforced in `buy` and counts puts that are sold and not yet settled. Only a sold put can be taken by a forged chain, and a cap on unsold puts would let one writer fill the cap for everyone.
+3. `max_open_strike` counts puts that are sold and not yet settled, and is the price of one confirmation step, not a ceiling. A put bought when the open strikes (its own included) are within `k` caps needs `k * min_conf` confirmations, stored as `put.conf`. A forged branch of `k * min_conf` blocks settles at most `k` caps, and one account cannot close the market by buying its own puts.
 4. `puts` has two more limits: `min_expiry_blocks` (constructor) and `MAX_TENOR = 4320` blocks. The tenor limit keeps every provable block inside the headers that `headers` retains.
 5. A payout is sent directly. If the transfer fails (for example a removed USDC trustline) it becomes a credit, taken later with `withdraw`.
+6. One put per script **per writer**, and an outpoint counts once **per writer**. A global rule would let a stranger burn a writer's address by writing a put on it first.
+7. `exercise` also counts a block at or below `bought_height` whose `first_seen` is later than the purchase. A block at the purchase height can be replaced, and the holder's payment mined in the replacement must count.
 
 ## Contract `headers`
 
@@ -22,7 +24,7 @@ fn __constructor(checkpoint: Bytes,        // 80-byte header
                  epoch_start: u32,         // timestamp of block height - height % 2016
                  prev_times: Vec<u32>);    // timestamps of blocks height-10 .. height-1, oldest first
 fn submit(headers: Bytes) -> Tip;          // anyone; 1..=N concatenated 80-byte headers, each linked to the previous one
-fn verify(tx: Bytes,                       // non-witness serialization
+fn verify(tx: Bytes,                       // non-witness serialization, at most 122880 bytes
           branch: Vec<BytesN<32>>,         // siblings, leaf first
           pos: u32,                        // index of tx in the block
           height: u32,
@@ -63,7 +65,7 @@ Errors (`headers`):
 | 8 | TimeTooNew | more than 7200 s ahead of ledger time |
 | 9 | UnknownHeight | height is above the tip, below the checkpoint, or removed |
 | 10 | TooFewConfirmations | fewer than min_conf |
-| 11 | BadTxLength | tx or coinbase is 64 bytes, or too long |
+| 11 | BadTxLength | tx or coinbase is 64 bytes, or over 122880 bytes |
 | 12 | BadTx | tx does not parse exactly |
 | 13 | BadCoinbase | coinbase argument is not a coinbase transaction |
 | 14 | BadProofDepth | the two branches differ in length, or pos does not fit the depth |
@@ -84,7 +86,7 @@ fn cancel(id: u64);                                         // writer signs, uns
 fn buy(id: u64, holder: Address);                           // holder signs (covers the premium transfer)
 fn exercise(id: u64, tx: Bytes, branch: Vec<BytesN<32>>, pos: u32, height: u32,
             coinbase: Bytes, coinbase_branch: Vec<BytesN<32>>);   // anyone; pays the holder only
-fn start_reclaim(id: u64);                                  // anyone, when tip.height >= expiry_height + min_conf
+fn start_reclaim(id: u64);                                  // anyone, when tip.height >= expiry_height + put.conf
 fn reclaim(id: u64);                                        // anyone, challenge_secs later; pays the writer only
 fn withdraw(who: Address) -> i128;                          // who signs
 // views
@@ -94,20 +96,25 @@ fn count() -> u64;                                          // highest id
 fn puts(start: u64, limit: u32) -> Vec<Put>;                // ids start.., limit capped at 20
 fn open_strike() -> i128;                                   // sold and not settled
 fn credit(who: Address) -> i128;
-fn script_used(btc_script: Bytes) -> bool;
+fn script_used(writer: Address, btc_script: Bytes) -> bool;
 
 enum Status { Open = 0, Sold = 1, Exercised = 2, Reclaimed = 3, Cancelled = 4 }   // u32
 struct Put { id: u64, writer: Address, holder: Option<Address>, sats: u64, strike: i128, premium: i128,
              btc_script: Bytes, sell_by: u64, expiry_height: u32, bought_height: u32,
-             reclaim_at: u64, status: Status }              // bought_height 0 until bought; reclaim_at 0 until start_reclaim
+             bought_at: u64, conf: u32,                     // bought_height, bought_at, conf are 0 until bought
+             reclaim_at: u64, status: Status }              // reclaim_at 0 until start_reclaim
 struct Config { cash: Address, headers: Address, min_conf: u32, max_tip_age_secs: u64,
                 min_expiry_blocks: u32, max_open_strike: i128, challenge_secs: u64 }
 ```
 
 Rules:
-- `btc_script` is the output script (not the address): P2WPKH `0014<20>`, P2TR `5120<32>`, P2SH `a914<20>87`, P2PKH `76a914<20>88ac`. One put per script, ever.
-- `buy` needs all of: status Open, `now <= sell_by`, `now - tip.time <= max_tip_age_secs`, `tip.height + min_expiry_blocks <= expiry_height <= tip.height + 4320`, `open_strike + strike <= max_open_strike`.
-- `exercise` needs: status Sold, `bought_height < height <= expiry_height`, `min_conf` confirmations, one output with `script == btc_script` and `value >= sats`, and that outpoint unused. It works until `reclaim` succeeds.
+- `btc_script` is the output script (not the address): P2WPKH `0014<20>`, P2TR `5120<32>`, P2SH `a914<20>87`, P2PKH `76a914<20>88ac`. One put per script for each writer, ever.
+- `buy` needs all of: status Open, `now <= sell_by`, `now - tip.time <= max_tip_age_secs`, `tip.height + min_expiry_blocks <= expiry_height <= tip.height + 4320`.
+- `buy` sets `conf = min_conf * ceil((open_strike + strike) / max_open_strike)` and fails with CapExceeded only when `conf > 2160`. Show `put.conf` after buying: it is the confirmations this holder's payment needs.
+- `exercise` needs: status Sold, `height <= expiry_height`, a block after the purchase (`height > bought_height`, or `header(height).first_seen > bought_at`), `put.conf` confirmations, one output with `script == btc_script` and `value >= sats` (paying more is fine), and that outpoint unused for this writer.
+- `exercise` works until `reclaim` succeeds and while `headers` still has the payment's block, which is at least 8192 blocks behind the tip. A holder has at least 3872 blocks (about 27 days) after expiry. After that the proof fails with UnknownHeight.
+- The holder's payment transaction must be at most 122880 bytes without witnesses. Pay from your own wallet, not from a large exchange batch.
+- `start_reclaim` and `reclaim` need `tip.height >= expiry_height + put.conf`.
 - **Last safe block for the holder is `expiry_height`.** A payment mined later never counts.
 - **The writer's script must receive nothing but this put's exercise.** The contract proves that a payment was made, not who made it. Anyone's payment of at least `sats` to `btc_script`, in a block after `bought_height` and up to `expiry_height`, pays the strike to the holder. That includes a payment already mined but above the header chain's tip at purchase. So the writer must use a new address, never give it to anyone else, and check that the wallet will not hand the same unused address out again. A write form must refuse an address with any confirmed or mempool history. The demo relies on exactly this property: its payments are strangers' transactions.
 

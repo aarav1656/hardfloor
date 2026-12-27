@@ -26,7 +26,7 @@ pub const CHUNK: u32 = 16;
 const REC: usize = 100;
 const CHUNK_BYTES: usize = REC * CHUNK as usize;
 const MAX_FUTURE_SECS: u64 = 2 * 60 * 60;
-const MAX_TX_BYTES: u32 = 32 * 1024;
+const MAX_TX_BYTES: u32 = 120 * 1024;
 
 const DAY: u32 = 17_280;
 const LIVE_EXTEND: u32 = 120 * DAY;
@@ -515,8 +515,13 @@ impl Headers {
         }
 
         let mut outputs = Vec::new(&env);
-        for o in parsed.outputs {
-            outputs.push_back(TxOut { value: o.value, script: tx.slice(o.script.start as u32..o.script.end as u32) });
+        // a push copies the whole vector, so thousands of outputs go in by groups
+        for group in parsed.outputs.chunks(64) {
+            let mut part = Vec::new(&env);
+            for o in group {
+                part.push_back(TxOut { value: o.value, script: tx.slice(o.script.start as u32..o.script.end as u32) });
+            }
+            outputs.append(&part);
         }
         TxInfo { txid: BytesN::from_array(&env, &txid), height, confirmations, outputs }
     }

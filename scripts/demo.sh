@@ -28,8 +28,9 @@ MIN_CONF=6
 MAX_TIP_AGE=14400
 MIN_EXPIRY=36
 CHALLENGE=86400
-# 10,000 USDC of sold puts. Forging 6 confirmations takes at least 4.6875 BTC of
-# mining even across a retarget, more than this cap at any price above 2,134 USD.
+# One confirmation step: each 10,000 USDC of sold puts asks 6 more blocks. Forging
+# 6 takes at least 4.6875 BTC of mining even across a retarget, more than this at
+# any price above 2,134 USD.
 CAP=$((10000 * U))
 STRIKE=$((20 * U))
 PREMIUM=$((1 * U))

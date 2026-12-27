@@ -235,7 +235,7 @@ fn an_outpoint_counts_once_even_if_two_puts_shared_a_script() {
     let first = w.write(0, 1, w.height() + 30);
     // the script rule already forbids this; lift it to test the outpoint rule alone
     w.env.as_contract(&w.puts, || {
-        w.env.storage().persistent().remove(&Key::Script(Bytes::from_slice(&w.env, &script(1))));
+        w.env.storage().persistent().remove(&Key::Script(w.actors[0].clone(), Bytes::from_slice(&w.env, &script(1))));
     });
     let second = w.write(0, 1, w.height() + 30);
     w.c().buy(&first, &w.actors[1]);
@@ -307,7 +307,8 @@ fn buy_refuses_stale_near_expiry_far_expiry_and_over_cap() {
     };
     let (full, one, later) = (big(4, CAP), big(5, 1), big(6, 1));
     w.c().buy(&full, &holder);
-    fails!(w.c().try_buy(&one, &holder), Error::CapExceeded);
+    w.c().buy(&one, &holder);
+    assert_eq!((w.c().put(&full).conf, w.c().put(&one).conf), (MIN_CONF, 2 * MIN_CONF));
     fails!(w.c().try_buy(&full, &holder), Error::NotOpen);
     w.wait(1001);
     fails!(w.c().try_buy(&later, &holder), Error::SaleClosed);
@@ -400,6 +401,115 @@ fn signatures_are_required_where_money_leaves_someone() {
     assert_eq!(w.c().put(&id).status, Status::Open);
 }
 
+// ---- audit findings F-02 to F-05 ----
+
+/// A payment to script 1 among many other outputs, as an exchange batch pays.
+fn batch(outputs: u16) -> List<u8> {
+    let mut t = vec![2, 0, 0, 0, 1];
+    t.extend_from_slice(&[9; 36]);
+    t.extend_from_slice(&[0, 0xff, 0xff, 0xff, 0xff, 0xfd]);
+    t.extend_from_slice(&outputs.to_le_bytes());
+    for i in 0..outputs {
+        let s = script(if i + 1 == outputs { 1 } else { 2 });
+        t.extend_from_slice(&1000u64.to_le_bytes());
+        t.push(s.len() as u8);
+        t.extend_from_slice(&s);
+    }
+    t.extend_from_slice(&[0; 4]);
+    t
+}
+
+#[test]
+fn a_payment_inside_a_large_batch_counts_within_the_memory_limit() {
+    let mut w = World::new();
+    let id = w.write(0, 1, w.height() + 30);
+    w.c().buy(&id, &w.actors[1]);
+    let tx = batch(3700);
+    assert!(tx.len() > 100 * 1024);
+    w.pending.push(tx);
+    let at = At(w.chain.len(), 1);
+    w.mine(MIN_CONF);
+    w.env.cost_estimate().budget().reset_unlimited();
+    assert_eq!(w.try_exercise(id, at), Ok(()));
+    // the network's limit for one transaction
+    assert!(w.env.cost_estimate().budget().memory_bytes_cost() < 41_943_040);
+}
+
+#[test]
+fn a_block_that_replaced_the_tip_after_the_purchase_counts() {
+    let mut w = World::new();
+    w.mine(1);
+    let id = w.write(0, 1, w.height() + 30);
+    w.c().buy(&id, &w.actors[1]);
+    w.wait(30);
+    // the block at bought_height is replaced, and the payment is in the new one
+    w.chain.pop();
+    let at = w.pay(&[(1000, &script(1))]);
+    w.mine(MIN_CONF);
+    assert_eq!(w.chain[at.0].height, w.c().put(&id).bought_height);
+    assert_eq!(w.try_exercise(id, at), Ok(()));
+}
+
+#[test]
+fn a_block_that_was_replaced_before_the_purchase_does_not_count() {
+    let mut w = World::new();
+    w.mine(1);
+    w.chain.pop();
+    let at = w.pay(&[(1000, &script(1))]);
+    w.mine(MIN_CONF);
+    let id = w.write(0, 1, w.height() + 30);
+    w.c().buy(&id, &w.actors[1]);
+    assert_eq!(w.try_exercise(id, at), err(Error::BlockBeforePurchase));
+}
+
+#[test]
+fn a_copied_script_neither_blocks_the_writer_nor_takes_the_holders_payment() {
+    let mut w = World::new();
+    // a stranger copies the script first
+    let copy = w.write(2, 1, w.height() + 30);
+    let real = w.write(0, 1, w.height() + 30);
+    w.c().buy(&copy, &w.actors[2]);
+    w.c().buy(&real, &w.actors[1]);
+    let at = w.pay(&[(1000, &script(1))]);
+    w.mine(MIN_CONF);
+    // the copy settles the stranger's own money, and the real put still pays
+    assert_eq!(w.try_exercise(copy, at), Ok(()));
+    assert_eq!(w.try_exercise(real, at), Ok(()));
+    assert_eq!(w.balance(&w.actors[1]), FUNDS - 20 + 500);
+}
+
+#[test]
+fn open_strikes_past_the_cap_need_more_confirmations_up_to_a_limit() {
+    let mut w = World::new();
+    let (writer, holder) = (w.actors[0].clone(), w.actors[1].clone());
+    StellarAssetClient::new(&w.env, &w.cash).mint(&writer, &(CAP * 400));
+    let put = |w: &World, n: u8, strike: i128| {
+        w.c().write(
+            &writer,
+            &1000,
+            &strike,
+            &1,
+            &Bytes::from_slice(&w.env, &script(n)),
+            &(w.now() + 100_000),
+            &(w.height() + 20),
+        )
+    };
+    let first = put(&w, 2, CAP);
+    let second = put(&w, 1, 500);
+    let too_big = put(&w, 3, CAP * i128::from(MAX_TENOR / 2 / MIN_CONF));
+    w.c().buy(&first, &holder);
+    w.c().buy(&second, &holder);
+    fails!(w.c().try_buy(&too_big, &holder), Error::CapExceeded);
+    let at = w.pay(&[(1000, &script(1))]);
+    w.mine(MIN_CONF);
+    assert_eq!(w.try_exercise(second, at), code(HeaderError::TooFewConfirmations as u32));
+    w.mine(MIN_CONF);
+    // past expiry by min_conf, but this put waits for twice that
+    w.mine(20 + MIN_CONF - 2 * MIN_CONF);
+    fails!(w.c().try_start_reclaim(&second), Error::NotExpired);
+    assert_eq!(w.try_exercise(second, at), Ok(()));
+}
+
 // ---- random operation sequences against a model of the money ----
 
 #[derive(Debug, Clone)]
@@ -454,6 +564,7 @@ struct Model {
     expiry: u32,
     bought: u32,
     reclaim_at: u64,
+    conf: u32,
     status: Status,
     /// every mined transaction that pays this put's script, and whether in full
     payments: List<(At, bool)>,
@@ -506,7 +617,7 @@ fn run(ops: List<Op>, seen: &Seen) -> Result<(), TestCaseError> {
         };
         match op {
             Op::Write { writer, script: s, strike, premium, sell_in, expiry } => {
-                let used = puts.iter().any(|p| p.script == s);
+                let used = puts.iter().any(|p| p.script == s && p.writer == writer);
                 let sell_by = w.now() + sell_in;
                 let expiry = w.height() + expiry;
                 let got = w.c().try_write(
@@ -532,6 +643,7 @@ fn run(ops: List<Op>, seen: &Seen) -> Result<(), TestCaseError> {
                         expiry,
                         bought: 0,
                         reclaim_at: 0,
+                        conf: 0,
                         status: Status::Open,
                         payments: List::new(),
                     });
@@ -554,7 +666,6 @@ fn run(ops: List<Op>, seen: &Seen) -> Result<(), TestCaseError> {
                     && w.now() <= p.sell_by
                     && w.now().saturating_sub(tip.time as u64) <= MAX_TIP_AGE
                     && p.expiry >= tip.height + MIN_EXPIRY
-                    && open + p.strike <= CAP
                     && !frozen[a]
                     && money[a] >= p.premium;
                 let got = w.c().try_buy(&(i as u64 + 1), &w.actors[a]);
@@ -564,6 +675,7 @@ fn run(ops: List<Op>, seen: &Seen) -> Result<(), TestCaseError> {
                     pay!(p.writer, p.premium);
                     puts[i].holder = a;
                     puts[i].bought = w.height();
+                    puts[i].conf = MIN_CONF * ((open + p.strike - 1) / CAP + 1) as u32;
                     puts[i].status = Status::Sold;
                 }
             }
@@ -574,7 +686,7 @@ fn run(ops: List<Op>, seen: &Seen) -> Result<(), TestCaseError> {
             }
             Op::Mine(n) => w.mine(n),
             Op::Expire(i) if i < puts.len() => {
-                let short = (puts[i].expiry + MIN_CONF).saturating_sub(w.height());
+                let short = (puts[i].expiry + puts[i].conf.max(MIN_CONF)).saturating_sub(w.height());
                 if short > 0 {
                     w.mine(short);
                 }
@@ -595,7 +707,7 @@ fn run(ops: List<Op>, seen: &Seen) -> Result<(), TestCaseError> {
                     err(Error::BlockBeforePurchase)
                 } else if height > p.expiry {
                     err(Error::BlockAfterExpiry)
-                } else if w.height() - height + 1 < MIN_CONF {
+                } else if w.height() - height + 1 < p.conf {
                     code(HeaderError::TooFewConfirmations as u32)
                 } else if !full {
                     err(Error::NoPayment)
@@ -615,7 +727,7 @@ fn run(ops: List<Op>, seen: &Seen) -> Result<(), TestCaseError> {
             Op::StartReclaim(i) if i < puts.len() => {
                 let ok = puts[i].status == Status::Sold
                     && puts[i].reclaim_at == 0
-                    && w.height() >= puts[i].expiry + MIN_CONF;
+                    && w.height() >= puts[i].expiry + puts[i].conf;
                 let got = w.c().try_start_reclaim(&(i as u64 + 1));
                 prop_assert_eq!(got.is_ok(), ok, "start_reclaim");
                 if ok {
@@ -664,7 +776,15 @@ fn run(ops: List<Op>, seen: &Seen) -> Result<(), TestCaseError> {
         prop_assert_eq!(w.balance(&w.puts), locked + credit.iter().sum::<i128>());
         let open: i128 = puts.iter().filter(|p| p.status == Status::Sold).map(|p| p.strike).sum();
         prop_assert_eq!(w.c().open_strike(), open);
-        prop_assert!(open <= CAP);
+        // a forged branch of k * MIN_CONF blocks can never settle more than k caps
+        for k in 1..=6 {
+            let within: i128 = puts
+                .iter()
+                .filter(|p| p.status == Status::Sold && p.conf <= k * MIN_CONF)
+                .map(|p| p.strike)
+                .sum();
+            prop_assert!(within <= k as i128 * CAP);
+        }
     }
     Ok(())
 }
