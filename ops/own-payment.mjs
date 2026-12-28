@@ -74,8 +74,17 @@ function send(step, source, id, ...call) {
   console.log(`  ${step}\n      ${hash}`);
   return { result: out ? JSON.parse(out) : null, hash };
 }
-const view = (id, ...call) =>
-  JSON.parse(stellar("contract", "invoke", "--id", id, "--source", "relayer", "--network", "testnet", "--send=no", "--", ...call).out);
+/** A read, tried again when the public RPC is busy: it must not stop a run after the payout. */
+function view(id, ...call) {
+  for (let i = 1; ; i++) {
+    try {
+      return JSON.parse(stellar("contract", "invoke", "--id", id, "--source", "relayer", "--network", "testnet", "--send=no", "--", ...call).out);
+    } catch (e) {
+      if (i === 4) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, i * 3000);
+    }
+  }
+}
 const address = (name) => stellar("keys", "address", name).out;
 
 /** Gives the header contract every block up to `to`. Blocks it already has are skipped. */
