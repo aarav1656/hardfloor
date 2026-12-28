@@ -1,9 +1,9 @@
 {
-  "measured_at": "2026-12-27T20:48:27Z",
-  "headers": "CAAEZVY43TTLYCQPPTT6LSRVTIJN5DLXGC6JUZVWLASLCV6P5K7QTGIA",
-  "puts": "CAVTV7XOMGXU2VBLDGVQ3TLSOQVLWJC5FG2AVOZTBGCDWNMC7LECQ676",
+  "measured_at": "2026-12-28T10:29:16Z",
+  "headers": "CDVCRHENGCCMNC4MN2ARSGFIXQ5NERTV4BPQXRIGP7R6DWZ73N4DQBJN",
+  "puts": "CCZVOZ6BLTMU5AJ7AZQ2ZNOCBVWDGV3SUZKZMDMHXBMNCZGR3OJH3FCW",
   "submit_1": {
-    "hash": "5ddfd4102532732de5d327f9dd8520c155adbc21f9607424ac931fb85c9f08c2",
+    "hash": "14a87c40bc56b79f0249a2e62fee90eaf64b85c520ce0f4528683a4e07250cba",
     "successful": true,
     "instructions": 1271700,
     "write_bytes": 2012,
@@ -13,36 +13,46 @@
     "fee_charged_stroops": 6310
   },
   "submit_6": {
-    "hash": "6c9ad9c9bacc172bbe5f1ffacfdab069b08e7d55b610a440df8e73989a55cab3",
+    "hash": "350e33bd70501048263db33d301993de7599125c9e30427c99e2b7edc027c471",
     "successful": true,
     "instructions": 2473373,
     "write_bytes": 3712,
     "entries_read_only": 1,
     "entries_read_write": 4,
-    "resource_fee_stroops": 2461188,
-    "fee_charged_stroops": 2137390
+    "resource_fee_stroops": 3692839,
+    "fee_charged_stroops": 3208391
   },
   "submit_24_across_retarget": {
-    "hash": "5bb0d0f081b45953018f9d87526f36d87d95718d2fe22a5072aaba8f0ad5711d",
+    "hash": "6094340ed6f04e7e3bc1d9feedd9d2807af8f88f17813b9d21b619fad8b2109f",
     "successful": true,
     "instructions": 5086862,
     "write_bytes": 3712,
     "entries_read_only": 2,
     "entries_read_write": 4,
-    "resource_fee_stroops": 2465285,
-    "fee_charged_stroops": 2141487
+    "resource_fee_stroops": 3696936,
+    "fee_charged_stroops": 3212488
   },
   "exercise": {
-    "hash": "20f77b716ead661d0bec52b1a718c5feda146169611b6c060b328c604ebb8ba9",
+    "hash": "f82f72f128128eb88eb94615944adad92a1581793b5b733f29e7e692d7f20126",
     "successful": true,
-    "instructions": 3035145,
+    "instructions": 3038712,
     "write_bytes": 1648,
     "entries_read_only": 5,
     "entries_read_write": 5,
-    "resource_fee_stroops": 382964,
-    "fee_charged_stroops": 330852,
+    "resource_fee_stroops": 564573,
+    "fee_charged_stroops": 488773,
     "merkle_depth": 12,
     "tx_bytes": 113,
     "coinbase_bytes": 472
+  },
+  "submit_144": {
+    "hash": "e9d356382830615dfa03d64476bd9d2710a2d5645dbcbf2b65d81db16fd269b5",
+    "successful": true,
+    "instructions": 21145835,
+    "write_bytes": 17312,
+    "entries_read_only": 2,
+    "entries_read_write": 20,
+    "resource_fee_stroops": 33168406,
+    "fee_charged_stroops": 28845012
   }
 }

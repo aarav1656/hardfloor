@@ -193,5 +193,171 @@
       "sell_by": 1798850534
     },
     "payout_tx": "cbb5e9a221d5564740d102665f23412072e20b916bba899bdf3865b5c48cd4d6"
+  },
+  "writer_account": {
+    "id": "CCOELVG4QIDIB32YE3PMLZP6ZUZQKW55CK34A3ANHI6NQJGVQIEE2ABN",
+    "wasm_hash": "82089a4d4ce2d2854467c8789a0a4b6ca57705b23c1b97c623bb784212a8f14c",
+    "owner_key_sha256": "26a84391c066c784c12dc54ffe89a92ff4617ede83a4d38d954a9164726dc025",
+    "delegate": "GBYYCYRPD2TQNP7W7VYMQVFVVWS4A3TEMZNIFKNS5MB5HM63TLYSWZ4Q",
+    "holder": "GD63PTFGQKBTGR3E5MP3TX4P4YSDIHU4Y3ORLCERERPIBY3TBCSF7BWS",
+    "played_at": "2026-12-28T11:26:38.419Z",
+    "mandate": {
+      "budget": "600000000",
+      "max_price": "440000000000",
+      "min_premium_bps": 200,
+      "valid_until": 1798889135,
+      "last_expiry_height": 983003,
+      "seq": 0
+    },
+    "puts": {
+      "settled": 24,
+      "on_sale": 25,
+      "cancelled": 26,
+      "owner": 27
+    },
+    "payment": {
+      "txid": "bd72a27e86133c993a5ff8e0886d511b03fd90b995b2ac3e5efc2d26cd708f34",
+      "height": 981990,
+      "value": 30238,
+      "address": "bc1qrvhsmhpn5fzdlwj66zaan09rct455ha20scqew"
+    },
+    "payment_is": "a real mainnet transaction by a stranger, not by the holder",
+    "payout_tx": "a2d60293bb78b7d24b079f9785f19f1062a05ee8fb7c8749bb6bb7c9b293f2a2",
+    "price": {
+      "at": "2026-12-28T11:25:35.788Z",
+      "sources": [
+        {
+          "url": "https://api.coinbase.com/v2/prices/BTC-USD/spot",
+          "usd": 48296.57
+        },
+        {
+          "url": "https://api.kraken.com/0/public/Ticker?pair=XBTUSD",
+          "usd": 48290
+        }
+      ],
+      "btc_usd": 48293,
+      "volatility_30d": 0.9019,
+      "floor_usd": 44000,
+      "premium_rule": "floor = 92% of spot rounded down to 500 USD; premium = 2 x the Black-Scholes put value at 30 day realized volatility and zero rate for the term to expiry, rounded up to 0.01 USDC",
+      "block_height": 981995
+    },
+    "steps": [
+      {
+        "step": "upload the writer account code",
+        "hash": "119b744adcb93e9952ee32752919c95d62da0a3909630cae23c2af90ab2fa1bf",
+        "instructions": 13470704,
+        "tx_bytes": 14288
+      },
+      {
+        "step": "deploy the writer account, owned by an ML-DSA-65 key",
+        "hash": "d0d0f3e96da8faa25d5702706a812de57818548f033313ea75c102338b4ea89b",
+        "instructions": 4767372,
+        "tx_bytes": 11188
+      },
+      {
+        "step": "payer trusts testnet USDC",
+        "hash": "8966ff10ade8ea7691844d9ea8bf158e93292f91804c8eae6325eed07a2efc2c"
+      },
+      {
+        "step": "payer buys 70 USDC with XLM on the DEX",
+        "hash": "d4555429b6043aec8851a6aef8769b854401268dba3112ab13610da3decf659b"
+      },
+      {
+        "step": "holder trusts testnet USDC",
+        "hash": "1129b7e4b1fddcd7b736a02ac050d4ecc1e0bb00ff57b986c6fca7525f34f2cb"
+      },
+      {
+        "step": "holder buys 3 USDC with XLM on the DEX",
+        "hash": "0844fff92ce9c383e4e1d1d97d268c25c041031a917a0f22e1caaacc8dd60c1c"
+      },
+      {
+        "step": "65 USDC moved into the account",
+        "hash": "edeb1032caa712dac4a8f69fc67f6e01a977f103747b2c03f5d4f39e6974fb78",
+        "instructions": 289658,
+        "tx_bytes": 744
+      },
+      {
+        "step": "another ML-DSA key signs the mandate",
+        "refused": "Error(Crypto, InvalidInput)"
+      },
+      {
+        "step": "the owner signs a mandate with ML-DSA-65",
+        "hash": "be7becafd191e63f0efbc07ba71d925e5467e74c9ce5d5746db8ca16b24ffebb",
+        "instructions": 4197659,
+        "tx_bytes": 4552
+      },
+      {
+        "step": "a mandate the owner signed earlier arrives late",
+        "refused": "Error(Contract, #211)"
+      },
+      {
+        "step": "the delegate offers a put of 30238 sats",
+        "hash": "ee6b0a4685ce6742a317cddd089ef9ed990d217b2ecc859076bbfcf8bea8af2d",
+        "instructions": 3649743,
+        "tx_bytes": 1820
+      },
+      {
+        "step": "the delegate offers a put of 40000 sats",
+        "hash": "1886306bec5e22ca8546d95cd730901d9eb758d5dd4170430d1e5861b2ebb45a",
+        "instructions": 3644459,
+        "tx_bytes": 1820
+      },
+      {
+        "step": "the delegate offers a put of 20000 sats",
+        "hash": "bf26cd9fcd0ee0e814c5f0405bc65a38ea07dcfcc22070b952af810bdde8490e",
+        "instructions": 3639174,
+        "tx_bytes": 1820
+      },
+      {
+        "step": "the delegate cancels one offer, the strike returns to the account",
+        "hash": "17e27a3c59bce65109baab776a385b6c7dd1838ca03d1fa0977cdf72cfa627cf",
+        "instructions": 2690986,
+        "tx_bytes": 1168
+      },
+      {
+        "step": "the delegate sends the account's USDC to another account",
+        "refused": "Error(Contract, #204)"
+      },
+      {
+        "step": "the delegate writes itself a new mandate",
+        "refused": "Error(Contract, #204)"
+      },
+      {
+        "step": "the delegate names a Bitcoin address the owner did not list",
+        "refused": "Error(Contract, #206)"
+      },
+      {
+        "step": "the delegate offers above the owner's price",
+        "refused": "Error(Contract, #207)"
+      },
+      {
+        "step": "an account the owner did not name signs",
+        "refused": "Error(Contract, #203)"
+      },
+      {
+        "step": "the owner offers a put on an address outside the mandate, signed with ML-DSA-65",
+        "hash": "4e619f6b0d7c24292b950dc480552d9bdcee7dc8a49c34f3f8b158cfee558548",
+        "instructions": 5348031,
+        "tx_bytes": 4872
+      },
+      {
+        "step": "the holder buys put 24",
+        "hash": "b731437393376b01284bac59242cd08787327ed2f5d7f758c07b42e2c8a49ecd",
+        "instructions": 1956549,
+        "tx_bytes": 1124
+      },
+      {
+        "step": "relay blocks 981990 to 981995",
+        "hash": "ee366be9a3d4e685699b02b90acc0f86d1cdb1c776011c888743dfbea1dc7f15",
+        "instructions": 2549320,
+        "tx_bytes": 920
+      },
+      {
+        "step": "a stranger's payment in block 981990 is proved, the holder is paid",
+        "hash": "a2d60293bb78b7d24b079f9785f19f1062a05ee8fb7c8749bb6bb7c9b293f2a2",
+        "instructions": 3130553,
+        "tx_bytes": 2596
+      }
+    ]
   }
 }

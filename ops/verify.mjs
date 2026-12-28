@@ -12,6 +12,7 @@ import { p2wpkhAddress } from "./btc-address.mjs";
 
 const HORIZON = "https://horizon-testnet.stellar.org";
 const root = new URL("..", import.meta.url);
+const CONTRACT_DIR = "target/wasm32v1-none/release";
 const path = process.argv[2] ?? "deployments/testnet.json";
 const record = JSON.parse(readFileSync(new URL(path, root)));
 
@@ -21,13 +22,21 @@ function check(ok, label, detail = "") {
   console.log(`${ok ? "ok  " : "FAIL"}  ${label}${detail ? `  ${detail}` : ""}`);
 }
 
+/** Only ever reads, so a read the public RPC was too busy for is tried again. */
 function stellar(args) {
-  return execFileSync("stellar", args, {
-    encoding: "utf8",
-    timeout: 120_000,
-    stdio: ["ignore", "pipe", "pipe"],
-    maxBuffer: 1 << 24,
-  }).trim();
+  for (let i = 1; ; i++) {
+    try {
+      return execFileSync("stellar", args, {
+        encoding: "utf8",
+        timeout: 120_000,
+        stdio: ["ignore", "pipe", "pipe"],
+        maxBuffer: 1 << 24,
+      }).trim();
+    } catch (e) {
+      if (i === 4) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, i * 3000);
+    }
+  }
 }
 
 /** Simulates a view. A public key is enough as the source, nothing is signed. */
@@ -145,6 +154,8 @@ async function main() {
       `floor ${floor.toFixed(0)} USD per BTC, BTC ${price.btc_usd} USD`);
   }
 
+  if (record.writer_account) await writerAccount(record.writer_account);
+
   const config = view(record.puts.id, "config");
   check(config.cash === record.cash.sac && config.headers === headers, "puts uses testnet USDC and this header chain");
   check(
@@ -153,6 +164,57 @@ async function main() {
     "puts limits are as recorded",
     `min_conf ${config.min_conf}, cap ${config.max_open_strike}, challenge ${config.challenge_secs} s`,
   );
+}
+
+/** The put writer owned by an ML-DSA-65 key, with a delegate: who signed what, read from the ledger. */
+async function writerAccount(w) {
+  console.log("\nwriter account with a post-quantum owner and a limited delegate");
+  const sum = (b) => createHash("sha256").update(b).digest("hex");
+  const local = sum(readFileSync(new URL(`${CONTRACT_DIR}/writer.wasm`, root)));
+  const deployed = sum(execFileSync("stellar", ["contract", "fetch", "--id", w.id, "--network", "testnet"], {
+    timeout: 120_000, stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 24,
+  }));
+  check(deployed === local && local === w.wasm_hash, "writer account deployed code is the local build",
+    `deployed ${deployed.slice(0, 16)} local ${local.slice(0, 16)}`);
+  const owner = Buffer.from(view(w.id, "owner"), "hex");
+  check(owner.length === 1952 && sum(owner) === w.owner_key_sha256, "its owner is the recorded ML-DSA-65 key", `${owner.length} bytes`);
+
+  check(view(w.id, "puts") === record.puts.id, "it can write only on the recorded puts contract", record.puts.id);
+
+  let owned = 0;
+  let delegated = 0;
+  for (const s of w.steps.filter((x) => x.hash)) {
+    const res = await fetch(`${HORIZON}/transactions/${s.hash}`, { signal: AbortSignal.timeout(30_000) });
+    const tx = res.ok ? await res.json() : null;
+    check(tx?.successful === true, s.step, s.hash);
+    if (!tx) continue;
+    const envelope = JSON.parse(execFileSync("stellar", ["xdr", "decode", "--type", "TransactionEnvelope", "--input", "single-base64"], {
+      input: tx.envelope_xdr, encoding: "utf8", timeout: 30_000, maxBuffer: 1 << 24,
+    }));
+    for (const { credentials } of envelope.tx.tx.operations[0].body.invoke_host_function?.auth ?? []) {
+      const own = credentials.address_v2;
+      const by = credentials.address_with_delegates;
+      if (own?.address === w.id && own.signature.bytes?.length === 2 * 3309) owned++;
+      if (by?.address_credentials.address === w.id && by.address_credentials.signature === "void" &&
+        by.delegates.length === 1 && by.delegates[0].address === w.delegate) delegated++;
+    }
+  }
+  check(owned === 2, "the mandate and one put carry a 3,309 byte ML-DSA-65 signature", `${owned}`);
+  check(delegated === 4, "three offers and a cancel carry only the delegate's signature", `${delegated}`);
+
+  const { settled, on_sale, cancelled, owner: direct } = w.puts;
+  const put = (id) => view(record.puts.id, "put", "--id", String(id));
+  const [a, b, c, o] = [settled, on_sale, cancelled, direct].map(put);
+  check([a, b, c, o].every((p) => p.writer === w.id), "the account is the writer of all four puts");
+  check(a.status === 2 && a.holder === w.holder, `put ${settled} is exercised, to its holder`);
+  check(c.status === 4, `put ${cancelled} was cancelled by the delegate`);
+  check([a, b, c].every((p) => BigInt(p.strike) * 100_000_000n <= BigInt(w.mandate.max_price) * BigInt(p.sats) &&
+    BigInt(p.premium) * 10_000n >= BigInt(p.strike) * BigInt(w.mandate.min_premium_bps) &&
+    Number(p.sell_by) <= w.mandate.valid_until && p.expiry_height <= w.mandate.last_expiry_height),
+    "every delegated put is inside the signed mandate");
+  const proof = await proofOf(w.payment.txid);
+  check(proof.height === w.payment.height && a.bought_height < proof.height && proof.height <= a.expiry_height,
+    "its Bitcoin payment is in mainnet, after the purchase and before expiry", `${w.payment.txid} at ${proof.height}`);
 }
 
 main()

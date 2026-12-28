@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Measures instructions and fees on Stellar testnet for submit (1, 6 and 24 real
-# mainnet headers, the last batch crossing a retarget) and for exercise with a
-# real payment. All Bitcoin data is contracts/headers/fixtures/mainnet.json.
+# Measures instructions and fees on Stellar testnet for submit (1, 6, 24 and 144
+# real mainnet headers: 24 cross a retarget, 144 are about one day) and for
+# exercise with a real payment. The Bitcoin data is
+# contracts/headers/fixtures/mainnet.json, and review/poc/fixtures for the 144.
 # Writes deployments/measurements.json. Needs stellar CLI 30, jq, curl, timeout.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -93,4 +94,17 @@ jq --arg d "$(data '.payment.branch | length')" --arg t "$(data '.payment.tx | l
   --arg c "$(data '.payment.coinbase | length / 2')" \
   '.exercise += {merkle_depth: ($d | tonumber), tx_bytes: ($t | tonumber), coinbase_bytes: ($c | tonumber)}' \
   "$OUT" >"$TMP/out" && cp "$TMP/out" "$OUT"
+
+# one day of headers in one transaction, on a second instance: headers.bin starts
+# 10 blocks before the checkpoint used here
+BIN=review/poc/fixtures/headers.bin
+BASE=$(jq .base review/poc/fixtures/meta.json)
+slice() { xxd -p -s $(($1 * 80)) -l $(($2 * 80)) "$BIN" | tr -d '\n'; } # first, count
+le32() { local h; h=$(slice "$1" 1); echo $((0x${h:142:2}${h:140:2}${h:138:2}${h:136:2})); }
+TIMES=$(for i in 0 1 2 3 4 5 6 7 8 9; do le32 $i; done | jq -sc .)
+DAY=$(S contract deploy --wasm target/wasm32v1-none/release/headers.wasm --source deployer --network $NET -- \
+  --checkpoint "$(slice 10 1)" --height $((BASE + 10)) --epoch_start "$(jq .epoch_start review/poc/fixtures/meta.json)" \
+  --prev_times "$TIMES" 2>"$LOG") || bail "deploy headers for one day"
+send deployer "$DAY" submit --headers "$(slice 11 144)"
+measure submit_144
 echo "done: $OUT"
