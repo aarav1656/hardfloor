@@ -31,8 +31,9 @@ export type Deployment = {
   writer_account?: {
     id: string;
     delegate: string;
-    puts: { settled: number; on_sale: number; cancelled: number; owner: number };
-    payment: { txid: string; height: number; value: number };
+    puts: { settled: number[]; on_sale: number; cancelled: number; owner: number };
+    payments: { txid: string; height: number; value: number }[];
+    price: { block_height: number };
     steps: { step: string; hash?: string; refused?: string }[];
   };
   /** the recorded run ops/demo.sh leaves behind */

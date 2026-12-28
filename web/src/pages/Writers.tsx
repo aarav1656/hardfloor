@@ -6,6 +6,7 @@ import { DEPLOYMENT } from '../deployment.ts';
 import { view } from '../lib/chain.ts';
 import { contractCode, explain } from '../lib/errors.ts';
 import { toHex } from '../lib/btc.ts';
+import { floorUsd, usd } from '../lib/floor.ts';
 import { type Put, STATUS, addr, listPuts, money } from '../lib/puts.ts';
 import { NOT_DEPLOYED, TestOnly, TxLink, errorText, short } from '../ui.tsx';
 
@@ -29,6 +30,31 @@ function KeyBytes({ bytes, label }: { bytes: Uint8Array; label: string }) {
         <rect key={i} x={i % 32} y={Math.floor(i / 32)} width="1" height="1" fillOpacity={0.12 + (v / 255) * 0.88} />
       ))}
     </svg>
+  );
+}
+
+/** One put of a ladder: a floor as long as its term. */
+function Rung({ p, from, to, paidBy }: { p: Put; from: number; to: number; paidBy?: { txid: string; height: number } }) {
+  return (
+    <li>
+      <p>
+        <strong>{usd(floorUsd(p.strike, p.sats))}</strong> until block {p.expiry_height.toLocaleString('en-US')} <span className="chip">{STATUS[p.status]}</span>
+      </p>
+      <div className="floor" aria-hidden="true" style={{ width: `${((p.expiry_height - from) / (to - from)) * 100}%` }} />
+      <p>
+        Put {String(p.id)}: {p.sats.toLocaleString('en-US')} sats, {money(p.strike)} locked, premium {money(p.premium)}.
+        {paidBy && (
+          <>
+            {' '}
+            Settled by{' '}
+            <a href={`https://mempool.space/tx/${paidBy.txid}`} target="_blank" rel="noreferrer">
+              {short(paidBy.txid)}
+            </a>{' '}
+            in Bitcoin block {paidBy.height.toLocaleString('en-US')}.
+          </>
+        )}
+      </p>
+    </li>
   );
 }
 
@@ -60,6 +86,11 @@ export function Writers() {
   const digest = live ? toHex(sha256(live.owner)) : '';
   const refused = w.steps.filter((s) => s.refused);
   const ledger = w.steps.filter((s) => s.hash);
+  const rungs = [...w.puts.settled, w.puts.on_sale, w.puts.cancelled];
+  const ladder = (live?.puts ?? [])
+    .filter((p) => rungs.includes(Number(p.id)))
+    .sort((a, b) => floorUsd(b.strike, b.sats) - floorUsd(a.strike, a.sats) || Number(a.id - b.id));
+  const last = Math.max(...ladder.map((p) => p.expiry_height));
 
   return (
     <>
@@ -104,7 +135,7 @@ export function Writers() {
           </p>
           <h3>Can do three things</h3>
           <ul>
-            <li>Offer a put on the owner's terms</li>
+            <li>Offer puts on the owner's terms, one or a whole ladder</li>
             <li>Cancel any unsold offer of the account</li>
             <li>Collect a credit</li>
           </ul>
@@ -161,23 +192,19 @@ export function Writers() {
         )}
       </section>
 
-      <section className="card" aria-labelledby="its-puts">
-        <h2 id="its-puts">Its puts</h2>
-        {live?.puts.length === 0 && <p>This account has written no put.</p>}
-        <ul className="plainlist">
-          {live?.puts.map((p) => (
-            <li key={String(p.id)}>
-              Put {String(p.id)} <span className="chip">{STATUS[p.status]}</span> {p.sats.toLocaleString('en-US')} sats for {money(p.strike)}
-            </li>
+      <section className="card" aria-labelledby="ladder">
+        <h2 id="ladder">Four floors, one signature</h2>
+        <p>
+          The delegate signed once and all four puts went on sale together. If one put breaks a term, none is written. Each has its own size,
+          floor, last block and Bitcoin address, its whole strike is locked, and only a payment to its own address settles it.
+        </p>
+        {!live && !error && <p>Reading the contract...</p>}
+        <ul className="ladder">
+          {ladder.map((p) => (
+            <Rung key={String(p.id)} p={p} from={w.price.block_height} to={last} paidBy={w.payments[w.puts.settled.indexOf(Number(p.id))]} />
           ))}
         </ul>
-        <p>
-          Put {w.puts.settled} was settled by a payment that was a stranger's real mainnet transaction, not the holder's:{' '}
-          <a href={`https://mempool.space/tx/${w.payment.txid}`} target="_blank" rel="noreferrer">
-            {short(w.payment.txid)}
-          </a>
-          , {w.payment.value.toLocaleString('en-US')} sats in block {w.payment.height.toLocaleString('en-US')}.
-        </p>
+        <p>The payments are strangers' real mainnet transactions, not the holders'. The length of a floor is its term in Bitcoin blocks.</p>
         <TestOnly />
         <p>
           <a href="#/puts">All puts</a>

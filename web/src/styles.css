@@ -86,6 +86,8 @@ button:disabled { opacity: 0.6; cursor: progress; }
 .keybytes { display: block; width: 100%; max-width: 240px; margin-bottom: 12px; fill: var(--ink); }
 .key + .key .keybytes { fill: var(--floor); }
 .plainlist { list-style: none; margin: 0 0 12px; padding: 0; }
+.ladder { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 16px; }
+.ladder p { margin: 4px 0; overflow-wrap: anywhere; }
 .plainlist li { padding: 6px 0; border-top: 1px solid var(--muted); overflow-wrap: anywhere; }
 @media (max-width: 700px) { .keys { grid-template-columns: minmax(0, 1fr); } }
 .cta { display: inline-block; font-weight: 700; padding: 12px 20px; border: 2px solid var(--ink); background: var(--floor); text-decoration: none; }
