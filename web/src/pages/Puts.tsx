@@ -89,6 +89,10 @@ function Desk({ d }: { d: Deployment }) {
     setBusy(null);
   };
 
+  const me = signer?.address;
+  const first = (p: Put) => STATUS[p.status] === 'Open' || (!!me && (p.writer === me || p.holder === me));
+  const row = (p: Put) => <PutRow key={String(p.id)} price={price} p={p} d={d} chain={chain} signer={signer} busy={!!busy} act={act} />;
+
   return (
     <>
       <h1>Puts</h1>
@@ -162,9 +166,13 @@ function Desk({ d }: { d: Deployment }) {
         <h2>All puts</h2>
         {!puts && !readError && <p>Reading the contract...</p>}
         {puts?.length === 0 && <p>No put has been written yet.</p>}
-        {puts?.map((p) => (
-          <PutRow key={String(p.id)} price={price} p={p} d={d} chain={chain} signer={signer} busy={!!busy} act={act} />
-        ))}
+        {puts?.filter(first).map(row)}
+        {puts?.some((p) => !first(p)) && (
+          <details>
+            <summary>Earlier puts ({puts.filter((p) => !first(p)).length})</summary>
+            {puts.filter((p) => !first(p)).map(row)}
+          </details>
+        )}
       </section>
 
       <WriteForm price={price} d={d} chain={chain} signer={signer} busy={!!busy} act={act} />

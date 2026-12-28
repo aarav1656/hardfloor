@@ -17,7 +17,7 @@ With BTC at 49,154 USD (Coinbase and Kraken, 2026-12-28 00:39 UTC, Bitcoin block
 | Bitcoin payment (mainnet block 981905) | [c3716032](https://mempool.space/tx/c3716032670717cfbe459e2093a3130d75c825431e1ec6b9f8a9db30510928ba) |
 | Stellar payout of the strike | [cbb5e9a2](https://stellar.expert/explorer/testnet/tx/cbb5e9a221d5564740d102665f23412072e20b916bba899bdf3865b5c48cd4d6) |
 
-The Bitcoin payment is a stranger's real mainnet transaction, not the holder's.
+The Bitcoin payment is a stranger's real mainnet transaction, not the holder's. It was already mined when the put was written, in a block the contract had not been given yet. BTC was above the floor, so a real holder would have kept the coins. The run shows that settlement works.
 
 **On sale now, put 7:** 40,000 sats at a 45,000 USD floor, strike 18 USDC, premium 0.67 USDC. It is on sale until 2027-01-02 00:42 UTC and can be exercised up to Bitcoin block 982919. Its Bitcoin address is `bc1qky7w3kcnkawrfaap48yh0hvgxkkjjzn7squ5nq`, and we hold the key. **Do not send real bitcoin. The payout is test USDC with no value.** A purchase needs a header chain no more than 4 hours old: **Relay headers** in the app brings it up to date.
 

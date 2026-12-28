@@ -107,7 +107,7 @@ async function main() {
   check(put.status === 2 && put.holder === record.accounts.holder, "put A is exercised, to the recorded holder");
   check(put.btc_script === paid.script && BigInt(paid.value) >= BigInt(put.sats), "the payment covers put A",
     `${paid.value} sats, asked ${put.sats}`);
-  check(put.bought_height < paid.height && paid.height <= put.expiry_height, "paid after purchase, before expiry");
+  check(put.bought_height < paid.height && paid.height <= put.expiry_height, "the payment's block is above the tip the contract held at purchase, and before expiry");
   check(view(record.puts.id, "put", "--id", String(put_left_sold)).status === 1, "put B (wrong amount) is still sold");
   check(view(record.drill_puts.id, "put", "--id", String(drill_put_reclaimed)).status === 3, "the drill put is reclaimed");
 
