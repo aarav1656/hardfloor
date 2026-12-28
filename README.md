@@ -4,6 +4,25 @@
 
 Hardfloor is a put option on native BTC. The contract checks a real Bitcoin payment against Bitcoin's own proof of work. It reads no price feed, uses no bridge and never holds BTC.
 
+## A floor near today's price
+
+With BTC at 49,154 USD (Coinbase and Kraken, 2026-12-28 00:39 UTC, Bitcoin block 981911), a writer offered a floor of **45,000 USD per BTC**.
+
+| Settled put | |
+|---|---|
+| Bitcoin covered | 40,689 sats |
+| Floor | 45,000 USD per BTC |
+| Strike locked | 18.31005 USDC |
+| Premium paid | 0.68 USDC |
+| Bitcoin payment (mainnet block 981905) | [c3716032](https://mempool.space/tx/c3716032670717cfbe459e2093a3130d75c825431e1ec6b9f8a9db30510928ba) |
+| Stellar payout of the strike | [cbb5e9a2](https://stellar.expert/explorer/testnet/tx/cbb5e9a221d5564740d102665f23412072e20b916bba899bdf3865b5c48cd4d6) |
+
+The Bitcoin payment is a stranger's real mainnet transaction, not the holder's.
+
+**On sale now, put 7:** 40,000 sats at a 45,000 USD floor, strike 18 USDC, premium 0.67 USDC. It is on sale until 2027-01-02 00:42 UTC and can be exercised up to Bitcoin block 982919. Its Bitcoin address is `bc1qky7w3kcnkawrfaap48yh0hvgxkkjjzn7squ5nq`, and we hold the key. **Do not send real bitcoin. The payout is test USDC with no value.** A purchase needs a header chain no more than 4 hours old: **Relay headers** in the app brings it up to date.
+
+The premium is twice the Black-Scholes value of the put for a 7 day term, at the 30 day realized volatility (90%) and zero rate, rounded up to 0.01 USDC. The floor is 92% of spot rounded down to 500 USD. The writer chooses these numbers; the contract reads no price. All of them are in [deployments/testnet.json](deployments/testnet.json).
+
 ## Who it is for
 
 - **The holder:** a small miner or a freelancer paid in BTC who wants a known dollar floor without an exchange account.
@@ -30,11 +49,12 @@ The `headers` contract follows Bitcoin mainnet. It checks proof of work, difficu
 
 | What happened | Transaction |
 |---|---|
-| Writer locks the strike | [6fa1f319](https://stellar.expert/explorer/testnet/tx/6fa1f3196b64385376401e579748ce6d828b3b07ec5a951f5bda9adcaec06b13) |
-| Holder buys the put | [1595383a](https://stellar.expert/explorer/testnet/tx/1595383a820bbca17ff7a67069db3f135cb01fa3c20fafb9fdeb9504ee40c919) |
-| Real mainnet headers relayed | [c400df09](https://stellar.expert/explorer/testnet/tx/c400df09d27ad0221425891ee0de9aea4721ee919f07ad217892ca63e45588d1) |
-| Payment proved, holder paid | [6ca2281b](https://stellar.expert/explorer/testnet/tx/6ca2281b42cc65fccf9b9e5253e404e793236ed75aed3d6d9e7f1ffaa2de9e03) |
-| Unused put reclaimed after the challenge | [9f819916](https://stellar.expert/explorer/testnet/tx/9f8199160834615851380bef3acb1511a8acfd345933b31b5cce1f34eee764c0) |
+| Writer locks the strike | [ce8ec4d3](https://stellar.expert/explorer/testnet/tx/ce8ec4d32b6efcc09f37a63acf7fdd01976f692be16e4e468419474f9aea3b56) |
+| Holder buys the put | [4da254bf](https://stellar.expert/explorer/testnet/tx/4da254bf9cd2ccc9670e094488de91f16c09febf907f4c8981c6cdbb92c9d589) |
+| Real mainnet headers relayed | [4951735a](https://stellar.expert/explorer/testnet/tx/4951735aa46c8dec120ef2cdef8c1b13ca703cefe61373f548c2a3acc5f67970) |
+| Payment proved, holder paid | [cbb5e9a2](https://stellar.expert/explorer/testnet/tx/cbb5e9a221d5564740d102665f23412072e20b916bba899bdf3865b5c48cd4d6) |
+| Unused put reclaimed after the challenge | [d6c3592c](https://stellar.expert/explorer/testnet/tx/d6c3592c6e8c2bc25ae8dcd6ce5e7ad27fa647f3d574a5dadb6552ab2d830df6) |
+| Put near the market offered | [9aa0bdc1](https://stellar.expert/explorer/testnet/tx/9aa0bdc1dd8430fe6fffe881c5acdaf171f8f77870e59b4bd07a0eedb6093e94) |
 
 The same run shows the refusals: a forged header, a wrong amount, a replayed payment and an early reclaim. All steps are in [deployments/testnet.json](deployments/testnet.json).
 
@@ -54,7 +74,9 @@ scripts/demo.sh
 stellar contract build && node scripts/verify.mjs
 ```
 
-It checks every transaction, compares the deployed code with your local build, and compares the contract's blocks with two public Bitcoin APIs. It exits 1 on any mismatch.
+It checks every transaction, compares the deployed code with your local build, compares the contract's blocks with two public Bitcoin APIs, and checks each demo put's floor against the recorded BTC price. It exits 1 on any mismatch.
+
+`scripts/demo.sh --replay` plays the story again on the contracts above. It waits for 7 new mainnet blocks, about 70 minutes.
 
 **Run the tests:** `cargo test`
 
