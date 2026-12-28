@@ -208,6 +208,23 @@ impl World {
         Node(self.cash.clone(), "transfer", (self.account.clone(), self.puts.clone(), strike).into_val(&self.env), List::new())
     }
 
+    /// One signature for all of `list`.
+    fn ladder(&self, list: &[Offer]) -> Node {
+        let mut legs = Vec::new(&self.env);
+        for o in list {
+            legs.push_back(crate::Offer {
+                sats: o.sats,
+                strike: o.strike,
+                premium: o.premium,
+                btc_script: Bytes::from_slice(&self.env, &script(o.script)),
+                sell_by: o.sell_by,
+                expiry_height: o.expiry,
+            });
+        }
+        self.on_account("offer", (legs,).into_val(&self.env))
+    }
+
+    /// The plain call on `puts`, which only the owner may sign.
     fn write_tree(&self, o: &Offer) -> Node {
         Node(self.puts.clone(), "write", self.write_args(o), std::vec![self.pull(o.strike)])
     }
@@ -296,13 +313,28 @@ impl World {
 
     /// The delegate offers `o`. The last put is the new one.
     fn write(&self, o: &Offer) -> Result<u64, String> {
-        self.hand(&self.write_tree(o)).map(|_| self.puts().count())
+        self.hand(&self.ladder(std::slice::from_ref(o))).map(|_| self.puts().count())
     }
 
     fn buy(&self, id: u64) {
         self.env.mock_all_auths();
         self.puts().buy(&id, &self.holder);
         self.env.set_auths(&[]);
+    }
+
+    /// Exercises put `id` with transaction `pos` of the first block after the checkpoint.
+    fn prove(&self, id: u64, pos: usize) -> Result<(), String> {
+        let block = &self.chain[1];
+        let path = |pos: usize| {
+            let mut v = Vec::new(&self.env);
+            block.branch(pos).iter().for_each(|h| v.push_back(BytesN::from_array(&self.env, h)));
+            v
+        };
+        let tx = |pos: usize| Bytes::from_slice(&self.env, &block.txs[pos]);
+        match self.puts().try_exercise(&id, &tx(pos), &path(pos), &(pos as u32), &block.height, &tx(0), &path(0)) {
+            Ok(_) => Ok(()),
+            Err(e) => Err(std::format!("{e:?}")),
+        }
     }
 
     fn mine(&mut self, count: u32, first: &[List<u8>]) {
@@ -336,14 +368,7 @@ fn a_delegate_offers_and_the_money_comes_home_or_buys_bitcoin() {
     assert_eq!(w.balance(&w.account), FUNDS - 1000 + 20, "premiums go to the account");
 
     w.mine(6, &[sim::tx(false, 7, &[(1000, &script(1))])]);
-    let block = w.chain[1].clone();
-    let path = |pos: usize| {
-        let mut v = Vec::new(&w.env);
-        block.branch(pos).iter().for_each(|h| v.push_back(BytesN::from_array(&w.env, h)));
-        v
-    };
-    let tx = |pos: usize| Bytes::from_slice(&w.env, &block.txs[pos]);
-    w.puts().exercise(&paid, &tx(1), &path(1), &1, &block.height, &tx(0), &path(0));
+    w.prove(paid, 1).unwrap();
     assert_eq!(w.balance(&w.holder), FUNDS - 20 + 500);
 
     // nobody signs a reclaim: it can only pay the account
@@ -414,6 +439,9 @@ fn a_delegate_signs_nothing_but_the_three_calls() {
     let before = w.balance(&w.account);
     for tree in [
         w.pull(500),
+        w.write_tree(&next),
+        w.ladder(&[]),
+        Node(w.account.clone(), "offer", w.ladder(std::slice::from_ref(&next)).2, std::vec![w.pull(500)]),
         to_holder.clone(),
         on_cash("approve", (w.account.clone(), w.delegate.clone(), 500i128, 1000u32).into_val(env)),
         on_cash("burn", (w.account.clone(), 500i128).into_val(env)),
@@ -443,7 +471,7 @@ fn a_delegate_signs_nothing_but_the_three_calls() {
 #[test]
 fn only_the_named_delegate_and_only_if_it_agrees() {
     let w = World::new();
-    let tree = w.write_tree(&w.offer());
+    let tree = w.ladder(&[w.offer()]);
     let stranger = w.env.register(Hand, ());
     let (d, s) = ((w.delegate.clone(), true), (stranger, true));
     for list in [&[][..], &[s.clone()], &[d.clone(), s]] {
@@ -467,12 +495,75 @@ fn a_delegate_signs_only_for_this_account() {
     let pull = Node(w.cash.clone(), "transfer", (parent.clone(), w.puts.clone(), 500i128).into_val(env), List::new());
     let write = Node(w.puts.clone(), "write", w.write_args(&o), std::vec![pull]);
     refused(w.call_for(&parent, &by, &hand, &write, &write), Error::NotAllowed);
-    // the same, declaring this account's cash
-    let mixed = Node(w.puts.clone(), "write", w.write_args(&o), std::vec![w.pull(500)]);
-    refused(w.call_for(&parent, &by, &hand, &mixed, &mixed), Error::NotAllowed);
     let withdraw = Node(w.puts.clone(), "withdraw", vec![env, parent.into_val(env)], List::new());
     refused(w.call_for(&parent, &by, &hand, &withdraw, &withdraw), Error::NotAllowed);
+
+    // the same with another writer account, whose mandate names this one
+    let boss = key(3);
+    let above = env.register(Writer, (public(env, &boss), proof(env, &boss), w.puts.clone()));
+    let mandate = Mandate { delegate: w.account.clone(), seq: 0, ..w.terms() };
+    let set = Node(above.clone(), "set_mandate", (mandate,).into_val(env), List::new());
+    w.call_for(&above, &By::Owner(&boss, AUTH), &[], &set, &set).unwrap();
+    let theirs = Node(above.clone(), "offer", w.ladder(&[w.offer()]).2, List::new());
+    refused(w.call_for(&above, &by, &hand, &theirs, &theirs), Error::NotAllowed);
     assert_eq!(w.current(), w.unspent());
+}
+
+#[test]
+fn a_ladder_is_one_signature_and_each_put_needs_its_own_payment() {
+    let mut w = World::new();
+    let o = w.offer();
+    let list = [
+        o.clone(),
+        Offer { sats: 2000, strike: 900, premium: 18, script: 2, expiry: o.expiry - 40, ..o.clone() },
+        Offer { sats: 1500, strike: 600, premium: 40, script: 3, sell_by: o.sell_by - 9, ..o.clone() },
+    ];
+    let ids = w.hand(&w.ladder(&list)).unwrap();
+    assert_eq!(Vec::<u64>::try_from_val(&w.env, &ids).unwrap(), vec![&w.env, 1, 2, 3]);
+    assert_eq!(w.balance(&w.account), FUNDS - 2000);
+    assert_eq!((w.current().budget, w.current().scripts.len()), (0, 1));
+    for (id, o) in (1..).zip(&list) {
+        let p = w.puts().put(&id);
+        assert_eq!((p.writer, p.sats, p.strike, p.premium), (w.account.clone(), o.sats, o.strike, o.premium));
+        assert_eq!((p.btc_script, p.sell_by, p.expiry_height), (Bytes::from_slice(&w.env, &script(o.script)), o.sell_by, o.expiry));
+        w.buy(id);
+    }
+
+    // one payment for the first put, one transaction that pays the other two
+    let two = sim::tx(false, 8, &[(2000, &script(2)), (1500, &script(3))]);
+    w.mine(6, &[sim::tx(false, 7, &[(1000, &script(1))]), two]);
+    let before = w.balance(&w.holder);
+    assert!(w.prove(2, 1).is_err(), "the payment of put 1 settles nothing else");
+    for (id, pos) in [(1, 1), (2, 2), (3, 2)] {
+        w.prove(id, pos).unwrap();
+        assert!(w.prove(id, pos).is_err());
+    }
+    assert_eq!(w.balance(&w.holder) - before, 2000);
+}
+
+#[test]
+fn a_ladder_is_written_whole_or_not_at_all() {
+    let w = World::new();
+    let o = w.offer();
+    let second = Offer { script: 2, ..o.clone() };
+    let rest = Offer { sats: 2002, strike: 1001, premium: 21, script: 3, ..o.clone() };
+    for (list, want) in [
+        (&[o.clone(), Offer { script: 5, ..o.clone() }][..], Error::ScriptNotListed),
+        (&[o.clone(), o.clone()], Error::ScriptNotListed),
+        (&[o.clone(), Offer { premium: 9, ..second.clone() }], Error::PremiumTooLow),
+        // each fits the budget, together they are one unit over it
+        (&[o.clone(), second.clone(), rest], Error::OverBudget),
+    ] {
+        refused(w.hand(&w.ladder(list)), want);
+    }
+    // a term only `puts` knows: the second put would end before the tip
+    let ended = [o.clone(), Offer { expiry: 1, ..second.clone() }];
+    assert!(w.hand(&w.ladder(&ended)).is_err() && w.owner(&w.ladder(&ended)).is_err());
+    assert_eq!((w.puts().count(), w.balance(&w.account), w.current()), (0, FUNDS, w.unspent()));
+
+    // the owner is above the mandate here too
+    w.owner(&w.ladder(&[Offer { strike: 9000, script: 9, ..o }, second])).unwrap();
+    assert_eq!((w.puts().count(), w.balance(&w.account), w.current()), (2, FUNDS - 9500, w.unspent()));
 }
 
 #[test]
@@ -496,7 +587,7 @@ fn a_delegate_brings_cash_home_even_after_the_mandate_ends() {
 #[test]
 fn revoke_and_a_new_owner_end_the_mandate() {
     let w = World::new();
-    let tree = w.write_tree(&w.offer());
+    let tree = w.ladder(&[w.offer()]);
     w.owner(&w.on_account("revoke", Vec::new(&w.env))).unwrap();
     refused(w.hand(&tree), Error::NoMandate);
     w.mandate(&w.terms()).unwrap();
@@ -566,30 +657,37 @@ fn a_mandate_signed_before_an_offer_or_a_revoke_is_void() {
 #[test]
 fn random_offers_never_leave_the_mandate() {
     let near = |at: i128| prop_oneof![Just(at - 1), Just(at), Just(at + 1), 1..at * 3];
-    let offers = prop::collection::vec(
-        (near(1000), near(500), near(10), 1u8..7, -1i64..2, -1i32..2, any::<bool>()),
-        1..12,
-    );
+    let wild = (near(1000), near(500), near(10), 1u8..7, -1i64..2, -1i32..2);
+    let fair = (1000i128..1100, 1i128..=500, 10i128..20, 1u8..5, -1i64..1, -1i32..1);
+    let offer = prop_oneof![1 => wild, 2 => fair];
+    let ladders = prop::collection::vec((prop::collection::vec(offer, 1..4), any::<bool>()), 1..12);
     let rng = TestRng::from_seed(RngAlgorithm::ChaCha, &[11; 32]);
     let accepted = Cell::new(0);
     TestRunner::new_with_rng(Config { cases: 40, failure_persistence: None, ..Config::default() }, rng)
-        .run(&offers, |list| {
+        .run(&ladders, |ladders| {
             let w = World::new();
             let m = w.terms();
-            for (sats, strike, premium, script_id, late, high, cancel) in list {
-                let o = Offer {
-                    writer: w.account.clone(),
-                    sats: sats as u64,
-                    strike,
-                    premium,
-                    script: script_id,
-                    sell_by: m.valid_until.checked_add_signed(late).unwrap(),
-                    expiry: m.last_expiry_height.checked_add_signed(high).unwrap(),
-                };
-                if let Ok(id) = w.write(&o) {
+            for (ladder, cancel) in ladders {
+                let list: List<Offer> = ladder
+                    .iter()
+                    .map(|&(sats, strike, premium, script, late, high)| Offer {
+                        writer: w.account.clone(),
+                        sats: sats as u64,
+                        strike,
+                        premium,
+                        script,
+                        sell_by: m.valid_until.checked_add_signed(late).unwrap(),
+                        expiry: m.last_expiry_height.checked_add_signed(high).unwrap(),
+                    })
+                    .collect();
+                let before = w.puts().count();
+                let written = w.hand(&w.ladder(&list)).is_ok();
+                let last = w.puts().count();
+                prop_assert_eq!(last - before, if written { list.len() as u64 } else { 0 });
+                if written {
                     accepted.set(accepted.get() + 1);
                     if cancel {
-                        w.hand(&Node(w.puts.clone(), "cancel", vec![&w.env, id.into_val(&w.env)], List::new())).unwrap();
+                        w.hand(&Node(w.puts.clone(), "cancel", vec![&w.env, last.into_val(&w.env)], List::new())).unwrap();
                     }
                 }
             }
@@ -611,5 +709,5 @@ fn random_offers_never_leave_the_mandate() {
             Ok(())
         })
         .unwrap();
-    assert!(accepted.get() > 20, "only {} offers were accepted", accepted.get());
+    assert!(accepted.get() > 20, "only {} ladders were accepted", accepted.get());
 }

@@ -37,6 +37,7 @@ A writer can be a contract account in place of a plain one. `puts` does not chan
 
 - The owner is one ML-DSA-65 key. It can do anything, and it signs a mandate.
 - The mandate names one delegate, any Stellar address, and binds it: listed Bitcoin addresses (one put each), highest price per bitcoin, lowest premium, budget, last sale time, last expiry block.
+- One signature, by either key, offers a ladder: many puts with their own size, strike, last block and Bitcoin address, all written or none. Each keeps its whole strike locked and is settled by its own payment.
 - The delegate can offer inside the mandate, cancel an unsold offer and collect a credit. Nothing else. It never sends USDC anywhere but into a put on the owner's terms.
 - A mandate signed before the last offer or revoke is void.
 

@@ -102,30 +102,29 @@ flip writer "one purpose per signature" 'const KEY: &[u8] = b"hardfloor writer k
 flip writer "a new owner key is proved" 'verify(env, owner, &owner.clone().into(), proof, KEY);' ''
 flip writer "exactly the named delegate" 'if env.custom_account().get_delegated_signers() != Vec::from_array(&env, [m.delegate.clone()]) {' 'if false {'
 flip writer "the delegate signs" 'env.custom_account().delegate_auth(&m.delegate);' ''
-flip writer "only the account's puts contract" 'if root.contract != puts {' 'if false {'
-flip writer "nothing but write, cancel and withdraw" '        Err(Error::NotAllowed)
+flip writer "a cancel only on the account's puts contract" 'if call.contract == Self::puts(env.clone()) && home {' 'if home {'
+flip writer "nothing but offer, cancel and withdraw" '        Err(Error::NotAllowed)
     }
 }' '        Ok(())
     }
 }'
-flip writer "a write carries one transfer" '"write") && auth_contexts.len() == 2' '"write")'
-flip writer "a cancel carries nothing else" 'if home && auth_contexts.len() == 1 {' 'if home {'
-flip writer "the transfer is in the cash" 'pull.contract != cash(&env)
-                || ' ''
-flip writer "the transfer is a transfer" 'pull.fn_name != symbol_short!("transfer")
-                || ' ''
-flip writer "the strike goes to puts" '|| arg::<Address>(&env, &pull, 1)? != puts' ''
-flip writer "the transfer is the strike" '|| arg::<i128>(&env, &pull, 2)? != strike' ''
-flip writer "a write is for this account" 'call.args.len() != 7 || arg::<Address>(env, call, 0)? != env.current_contract_address()' 'call.args.len() != 7'
-flip writer "a withdrawal is for this account" ' && arg::<Address>(&env, &root, 0)? == me' ''
-flip writer "no offer after the mandate" 'if env.ledger().timestamp() > m.valid_until || sell_by > m.valid_until {' 'if sell_by > m.valid_until {'
-flip writer "no sale after the mandate" 'env.ledger().timestamp() > m.valid_until || sell_by > m.valid_until' 'env.ledger().timestamp() > m.valid_until'
-flip writer "last expiry block" 'if expiry_height > m.last_expiry_height {' 'if false {'
-flip writer "budget" 'strike > m.budget' 'false'
-flip writer "budget is used up" 'm.budget -= strike;' ''
-flip writer "price ceiling" 'if strike * SATS_PER_BTC > m.max_price.saturating_mul(sats as i128) {' 'if false {'
-flip writer "premium floor" 'if premium.saturating_mul(10_000) < strike * m.min_premium_bps as i128 {' 'if false {'
-flip writer "the owner's Bitcoin addresses only" 'let at = m.scripts.first_index_of(&script).ok_or(Error::ScriptNotListed)?;
+flip writer "one call and nothing under it" '(1, Some(Context::Contract(c))) => c,' '(_, Some(Context::Contract(c))) => c,'
+flip writer "an offer of this account" 'if call.contract == me && call.fn_name == symbol_short!("offer") {' 'if call.fn_name == symbol_short!("offer") {'
+flip writer "a ladder is not empty" 'if offers.is_empty() {' 'if false {'
+flip writer "every put of a ladder is checked" 'for o in offers.iter() {
+                spend(' 'for o in offers.iter().take(1) {
+                spend('
+flip writer "somebody signs an offer" 'me.require_auth();
+        let (puts, cash)' 'let (puts, cash)'
+flip writer "a withdrawal is for this account" ' && arg::<Address>(&env, &call, 0)? == me' ''
+flip writer "no offer after the mandate" 'if env.ledger().timestamp() > m.valid_until || o.sell_by > m.valid_until {' 'if o.sell_by > m.valid_until {'
+flip writer "no sale after the mandate" 'env.ledger().timestamp() > m.valid_until || o.sell_by > m.valid_until' 'env.ledger().timestamp() > m.valid_until'
+flip writer "last expiry block" 'if o.expiry_height > m.last_expiry_height {' 'if false {'
+flip writer "budget" 'o.strike > m.budget' 'false'
+flip writer "budget is used up" 'm.budget -= o.strike;' ''
+flip writer "price ceiling" 'if o.strike * SATS_PER_BTC > m.max_price.saturating_mul(o.sats as i128) {' 'if false {'
+flip writer "premium floor" 'if o.premium.saturating_mul(10_000) < o.strike * m.min_premium_bps as i128 {' 'if false {'
+flip writer "the owner's Bitcoin addresses only" 'let at = m.scripts.first_index_of(&o.btc_script).ok_or(Error::ScriptNotListed)?;
     m.scripts.remove(at);' ''
 flip writer "an address is used once" 'm.scripts.remove(at);' 'let _ = at;'
 flip writer "the owner signs a mandate" 'me.require_auth();

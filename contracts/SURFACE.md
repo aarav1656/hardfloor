@@ -147,6 +147,7 @@ A writer that is an account contract. `puts` is unchanged: it calls `writer.requ
 fn __constructor(owner: BytesN<1952>,      // ML-DSA-65 public key
                  proof: BytesN<3309>,      // the owner key's signature over its own bytes
                  puts: Address);           // the one puts contract, fixed for good
+fn offer(offers: Vec<Offer>) -> Vec<u64>;  // owner, or the delegate inside the mandate; writes all puts or none
 fn set_mandate(mandate: Mandate);          // owner signs; replaces the whole mandate
 fn revoke();                               // owner signs
 fn set_owner(owner: BytesN<1952>, proof: BytesN<3309>);   // owner signs; ends the mandate
@@ -158,15 +159,20 @@ fn mandate() -> Option<Mandate>;
 
 struct Mandate { delegate: Address, scripts: Vec<Bytes>, max_price: i128, min_premium_bps: u32,
                  budget: i128, valid_until: u64, last_expiry_height: u32, seq: u32 }
+struct Offer { sats: u64, strike: i128, premium: i128, btc_script: Bytes, sell_by: u64, expiry_height: u32 }
 type Signature = Option<BytesN<3309>>;     // the owner's signature, or void when the delegate signs
 ```
 
 Rules:
 - **Owner.** The signature is ML-DSA-65 (FIPS 204) over the 32-byte Soroban authorization payload with context string `hardfloor writer auth v1`. It allows any call. The constructor and `set_owner` take a signature over the key's own bytes with context `hardfloor writer key v1`, so a mistyped key is refused.
-- **Delegate.** Credentials are `ADDRESS_WITH_DELEGATES` (CAP-71) with a void account signature and exactly one delegate, the one the mandate names. The signed call must be one of three on `puts`: `write` for this account inside the mandate, with one `transfer` of exactly the strike to `puts` below it; `cancel`; or `withdraw` for this account.
-- **Terms of a `write`.** `btc_script` is in `scripts` and is removed by the call. `strike * 100,000,000 <= max_price * sats`. `premium * 10,000 >= strike * min_premium_bps`. `strike <= budget`, and the budget goes down by the strike. Now and `sell_by` are at most `valid_until`. `expiry_height <= last_expiry_height`. A cancelled offer refills neither the budget nor the scripts.
+- **Delegate.** Credentials are `ADDRESS_WITH_DELEGATES` (CAP-71) with a void account signature and exactly one delegate, the one the mandate names. The signed tree must be exactly one call: `offer` on this account, `cancel` on `puts`, or `withdraw` for this account on `puts`. A direct `puts.write` is for the owner.
+- **`offer`.** The account calls `puts.write` once per item and authorizes one transfer of exactly that strike each time. Every put has its own script, strike and payment. If one fails, none is written.
+- **Terms of each put in a delegated `offer`.** `btc_script` is in `scripts` and is removed by the call. `strike * 100,000,000 <= max_price * sats`. `premium * 10,000 >= strike * min_premium_bps`. `strike <= budget`, and the budget goes down by the strike. Now and `sell_by` are at most `valid_until`. `expiry_height <= last_expiry_height`. A cancelled offer refills neither the budget nor the scripts.
 - **`seq`.** Every mandate, revoke, new owner and delegated offer adds 1. A mandate signed before any of them fails with 211, so a revoke also ends a signed mandate that is still on its way, and two budgets never add up.
 - `cancel` and `withdraw` keep working for the delegate after `valid_until`, until a revoke. The delegate can cancel offers the owner wrote.
+- To take back a signed mandate, revoke and sign a new one. Of two signed at the same `seq` the first on the ledger wins; after 211, read `mandate()` again.
+- A ladder of 35 puts fits one transaction. The next one passes the limit of 16,384 bytes of events, and the whole call fails with nothing written.
+- The owner key and its proof are public, so anyone can deploy an account with your key and a `puts` of their own. Fund only an account whose id you deployed, or compare its code hash and `puts()` first.
 - A revoke leaves offers on sale. Cancel them first.
 - `puts` counts a script and an outpoint once per writer address. List a Bitcoin address in one account only, or one payment pays out in each.
 - Sign `ADDRESS_V2` credentials (the default of stellar-sdk 17.4). They name the account. With the older `ADDRESS` kind, use one key per account.

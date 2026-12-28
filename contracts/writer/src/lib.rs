@@ -4,9 +4,9 @@
 //! The owner is one ML-DSA-65 key (FIPS 204, CAP-87) and can do anything. It
 //! signs a mandate, and the delegate it names, any Stellar address (CAP-71),
 //! can then offer puts inside those terms, cancel any unsold offer of the
-//! account and collect a credit. The one `puts` contract the account writes on
-//! does not know about any of this: it calls `writer.require_auth()` as it does
-//! for every writer.
+//! account and collect a credit. One signature offers a whole ladder of puts,
+//! all of them or none. The `puts` contract does not know about any of this: it
+//! calls `writer.require_auth()` as it does for every writer.
 //!
 //! What a stolen delegate key can do: sell the owner's puts at the worst terms
 //! the owner signed. The strike then goes to a holder only against bitcoin paid
@@ -16,10 +16,10 @@
 //! The older `ADDRESS` kind does not, so use one key per account with it.
 
 use soroban_sdk::{
-    auth::{Context, ContractContext, CustomAccountInterface},
+    auth::{Context, ContractContext, CustomAccountInterface, InvokerContractAuthEntry, SubContractInvocation},
     contract, contractclient, contracterror, contractevent, contractimpl, contracttype,
     crypto::Hash,
-    panic_with_error, symbol_short, Address, Bytes, BytesN, Env, Symbol, TryFromVal, Val, Vec,
+    panic_with_error, symbol_short, vec, Address, Bytes, BytesN, Env, IntoVal, Symbol, TryFromVal, Val, Vec,
 };
 
 const SATS_PER_BTC: i128 = 100_000_000;
@@ -70,7 +70,19 @@ pub struct Mandate {
     pub seq: u32,
 }
 
-// The part of the `puts` contract this one reads.
+/// One put to write. The fields are the arguments of `puts.write`.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Offer {
+    pub sats: u64,
+    pub strike: i128,
+    pub premium: i128,
+    pub btc_script: Bytes,
+    pub sell_by: u64,
+    pub expiry_height: u32,
+}
+
+// The part of the `puts` contract this one uses.
 #[contracttype]
 #[derive(Clone)]
 pub struct Config {
@@ -86,6 +98,16 @@ pub struct Config {
 #[contractclient(name = "PutsClient")]
 pub trait PutsInterface {
     fn config(env: Env) -> Config;
+    fn write(
+        env: Env,
+        writer: Address,
+        sats: u64,
+        strike: i128,
+        premium: i128,
+        btc_script: Bytes,
+        sell_by: u64,
+        expiry_height: u32,
+    ) -> u64;
 }
 
 #[contracttype]
@@ -150,36 +172,27 @@ fn arg<T: TryFromVal<Env, Val>>(env: &Env, call: &ContractContext, i: u32) -> Re
 }
 
 /// Takes one offer out of the mandate, or says which term it breaks.
-fn spend(env: &Env, m: &mut Mandate, call: &ContractContext) -> Result<i128, Error> {
-    if call.args.len() != 7 || arg::<Address>(env, call, 0)? != env.current_contract_address() {
-        return Err(Error::NotAllowed);
-    }
-    let sats: u64 = arg(env, call, 1)?;
-    let strike: i128 = arg(env, call, 2)?;
-    let premium: i128 = arg(env, call, 3)?;
-    let script: Bytes = arg(env, call, 4)?;
-    let sell_by: u64 = arg(env, call, 5)?;
-    let expiry_height: u32 = arg(env, call, 6)?;
-    if env.ledger().timestamp() > m.valid_until || sell_by > m.valid_until {
+fn spend(env: &Env, m: &mut Mandate, o: &Offer) -> Result<(), Error> {
+    if env.ledger().timestamp() > m.valid_until || o.sell_by > m.valid_until {
         return Err(Error::MandateOver);
     }
-    if expiry_height > m.last_expiry_height {
+    if o.expiry_height > m.last_expiry_height {
         return Err(Error::ExpiryTooLate);
     }
-    if strike <= 0 || strike > m.budget {
+    if o.strike <= 0 || o.strike > m.budget {
         return Err(Error::OverBudget);
     }
     // set_mandate bounds the budget, so no product of the strike overflows
-    if strike * SATS_PER_BTC > m.max_price.saturating_mul(sats as i128) {
+    if o.strike * SATS_PER_BTC > m.max_price.saturating_mul(o.sats as i128) {
         return Err(Error::PriceTooHigh);
     }
-    if premium.saturating_mul(10_000) < strike * m.min_premium_bps as i128 {
+    if o.premium.saturating_mul(10_000) < o.strike * m.min_premium_bps as i128 {
         return Err(Error::PremiumTooLow);
     }
-    let at = m.scripts.first_index_of(&script).ok_or(Error::ScriptNotListed)?;
+    let at = m.scripts.first_index_of(&o.btc_script).ok_or(Error::ScriptNotListed)?;
     m.scripts.remove(at);
-    m.budget -= strike;
-    Ok(strike)
+    m.budget -= o.strike;
+    Ok(())
 }
 
 #[contract]
@@ -193,6 +206,34 @@ impl Writer {
         env.storage().instance().set(&Key::Cash, &PutsClient::new(&env, &puts).config().cash);
         env.storage().instance().set(&Key::Puts, &puts);
         live(&env);
+    }
+
+    /// Writes every put in `offers` and returns their ids, or writes none. Each
+    /// has its own strike locked and is settled by its own Bitcoin payment.
+    /// The owner signs, or the delegate inside the mandate.
+    pub fn offer(env: Env, offers: Vec<Offer>) -> Vec<u64> {
+        let me = env.current_contract_address();
+        me.require_auth();
+        let (puts, cash) = (Self::puts(env.clone()), cash(&env));
+        let mut ids = Vec::new(&env);
+        for o in offers.iter() {
+            // `puts` pulls exactly this strike, once
+            env.authorize_as_current_contract(vec![
+                &env,
+                InvokerContractAuthEntry::Contract(SubContractInvocation {
+                    context: ContractContext {
+                        contract: cash.clone(),
+                        fn_name: symbol_short!("transfer"),
+                        args: (&me, &puts, o.strike).into_val(&env),
+                    },
+                    sub_invocations: vec![&env],
+                }),
+            ]);
+            ids.push_back(PutsClient::new(&env, &puts).write(
+                &me, &o.sats, &o.strike, &o.premium, &o.btc_script, &o.sell_by, &o.expiry_height,
+            ));
+        }
+        ids
     }
 
     /// Replaces the whole mandate, unless the delegate wrote an offer or the owner
@@ -278,37 +319,28 @@ impl CustomAccountInterface for Writer {
         }
         env.custom_account().delegate_auth(&m.delegate);
 
-        let (me, puts) = (env.current_contract_address(), Self::puts(env.clone()));
-        // the signed call tree, root first: a second entry is a child of the first
-        let call = |i: u32| match auth_contexts.get(i) {
-            Some(Context::Contract(c)) => Ok(c),
-            _ => Err(Error::NotAllowed),
+        // one call and nothing under it. A second entry could be any call at all
+        let call = match (auth_contexts.len(), auth_contexts.get(0)) {
+            (1, Some(Context::Contract(c))) => c,
+            _ => return Err(Error::NotAllowed),
         };
-        let root = call(0)?;
-        if root.contract != puts {
-            return Err(Error::NotAllowed);
-        }
-        if root.fn_name == symbol_short!("write") && auth_contexts.len() == 2 {
-            let strike = spend(&env, &mut m, &root)?;
-            // its own strike, into the same contract, and nothing else
-            let pull = call(1)?;
-            if pull.contract != cash(&env)
-                || pull.fn_name != symbol_short!("transfer")
-                || pull.args.len() != 3
-                || arg::<Address>(&env, &pull, 0)? != me
-                || arg::<Address>(&env, &pull, 1)? != puts
-                || arg::<i128>(&env, &pull, 2)? != strike
-            {
+        let me = env.current_contract_address();
+        if call.contract == me && call.fn_name == symbol_short!("offer") {
+            let offers: Vec<Offer> = arg(&env, &call, 0)?;
+            if offers.is_empty() {
                 return Err(Error::NotAllowed);
+            }
+            for o in offers.iter() {
+                spend(&env, &mut m, &o)?;
             }
             move_on(&env);
             env.storage().instance().set(&Key::Mandate, &m);
             return Ok(());
         }
         // both only ever bring cash home, to the account that wrote the put
-        let home = root.fn_name == symbol_short!("cancel")
-            || (root.fn_name == Symbol::new(&env, "withdraw") && arg::<Address>(&env, &root, 0)? == me);
-        if home && auth_contexts.len() == 1 {
+        let home = call.fn_name == symbol_short!("cancel")
+            || (call.fn_name == Symbol::new(&env, "withdraw") && arg::<Address>(&env, &call, 0)? == me);
+        if call.contract == Self::puts(env.clone()) && home {
             return Ok(());
         }
         Err(Error::NotAllowed)
