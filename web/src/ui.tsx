@@ -49,6 +49,6 @@ export function Source({ at, live, error, changed = [] }: { at?: string; live: b
   return <p className="fine">{live ? 'Read from testnet.' : at ? `Recorded ${at}. Reading testnet...` : 'Reading testnet...'}</p>;
 }
 
-export const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
+export { words as errorText } from './lib/errors.ts';
 
 export const NOT_DEPLOYED = 'This build found no deployments/testnet.json, so there are no contract addresses to call.';

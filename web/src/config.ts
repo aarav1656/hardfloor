@@ -50,6 +50,8 @@ export type Deployment = {
     challenge_secs: number;
   };
   cash: { sac: string; asset: string; decimals: number };
+  /** the recorded run of ops/demo.sh: a transaction, or the error that refused the call */
+  steps?: { step: string; hash?: string; refused?: string }[];
   /** the writer account contract and the run ops/writer.mjs records */
   writer_account?: {
     id: string;

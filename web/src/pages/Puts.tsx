@@ -13,6 +13,7 @@ import { differs } from '../lib/recorded.ts';
 import { assertUnused, blockHash, evidenceFor, tipHeight } from '../lib/sources.ts';
 import { relayAccount, savedAccount, throwawayAccount } from '../lib/throwaway.ts';
 import { connectWallet } from '../lib/wallet.ts';
+import { Link } from '../router.tsx';
 import { NOT_DEPLOYED, OneAddress, PriceNote, ProofWindow, Source, TestOnly, TxLink, errorText, refPrice, short } from '../ui.tsx';
 
 type Chain = {
@@ -39,7 +40,14 @@ function useNow() {
   return now;
 }
 
-export function Puts() {
+const VIEWS = {
+  list: ['Floors on sale', 'Each one is a strike already locked in USDC. Buy it, or prove a payment against one you hold.'],
+  write: ['Write a put', 'Lock the strike in USDC. You are paid the premium when someone buys.'],
+  headers: ['Bitcoin headers', 'The Bitcoin blocks the contract holds. Anyone can send it the next ones.'],
+};
+type View = keyof typeof VIEWS;
+
+export function Puts({ view: tab }: { view: View }) {
   if (!DEPLOYMENT) {
     return (
       <>
@@ -48,10 +56,10 @@ export function Puts() {
       </>
     );
   }
-  return <Desk d={DEPLOYMENT} />;
+  return <Desk d={DEPLOYMENT} tab={tab} />;
 }
 
-function Desk({ d }: { d: Deployment }) {
+function Desk({ d, tab }: { d: Deployment; tab: View }) {
   const price = useBtcPrice();
   const now = useNow();
   const [signer, setSigner] = useState<Signer | null>(savedAccount);
@@ -120,10 +128,26 @@ function Desk({ d }: { d: Deployment }) {
 
   return (
     <>
-      <h1>Puts</h1>
-      <PriceNote />
-      <section className="card">
-        <h2>Account</h2>
+      <div className="title">
+        <h1>{VIEWS[tab][0]}</h1>
+        <p>{VIEWS[tab][1]}</p>
+      </div>
+      <nav className="subnav" aria-label="Puts">
+        <Link to="/puts" aria-current={tab === 'list' ? 'page' : undefined}>
+          Puts
+        </Link>
+        <Link to="/puts/write" aria-current={tab === 'write' ? 'page' : undefined}>
+          Write
+        </Link>
+        <Link to="/puts/headers" aria-current={tab === 'headers' ? 'page' : undefined}>
+          Headers
+        </Link>
+        <Link to="/writers">Writer accounts</Link>
+      </nav>
+      <section className="card account" aria-labelledby="account-h">
+        <h2 id="account-h" className="sr">
+          Account
+        </h2>
         <div className="row">
           {signer ? (
             <span className="mono">{short(signer.address)}</span>
@@ -161,7 +185,9 @@ function Desk({ d }: { d: Deployment }) {
         {!signer && <p>Connect a testnet wallet to write, buy or exercise. Reading and relaying headers need no wallet.</p>}
       </section>
 
-      <HeadersPanel d={d} chain={chain} now={now} busy={!!busy} signer={signer} relayHeaders={relayHeaders} error={readError ?? ''} />
+      <div hidden={tab !== 'headers'}>
+        <HeadersPanel d={d} chain={chain} now={now} busy={!!busy} signer={signer} relayHeaders={relayHeaders} error={readError ?? ''} />
+      </div>
 
       <div aria-live="polite">
         {busy && <p className="working">{busy}...</p>}
@@ -172,8 +198,11 @@ function Desk({ d }: { d: Deployment }) {
         )}
       </div>
 
-      <section className="card">
-        <h2>All puts</h2>
+      <section className="list" aria-labelledby="puts-h" hidden={tab !== 'list'}>
+        <h2 id="puts-h" className="sr">
+          All puts
+        </h2>
+        <PriceNote />
         <Source at={RECORDED?.at} live={!!puts} error={readError ?? ''} changed={puts && RECORDED ? differs(RECORDED.puts, puts).map((id) => `put ${id}`) : []} />
         {shown?.length === 0 && <p>No put has been written yet.</p>}
         {shown?.filter(first).map(row)}
@@ -185,7 +214,9 @@ function Desk({ d }: { d: Deployment }) {
         )}
       </section>
 
-      <WriteForm price={price} d={d} chain={chain} signer={signer} busy={!!busy} act={act} />
+      <div hidden={tab !== 'write'}>
+        <WriteForm price={price} d={d} chain={chain} signer={signer} busy={!!busy} act={act} />
+      </div>
     </>
   );
 }
@@ -194,7 +225,7 @@ function HeadersPanel({ d, chain, now, busy, signer, relayHeaders, error }: { d:
   const fresh = chain && tipFreshness(now, chain.contract.time, d.puts.max_tip_age_secs);
   return (
     <section className="card" aria-labelledby="headers">
-      <h2 id="headers">Bitcoin headers</h2>
+      <h2 id="headers" className="sr">Headers the contract holds</h2>
       <Source at={RECORDED?.at} live={!!chain} error={error} />
       {!chain && RECORDED && (
         <dl className="facts">
@@ -296,7 +327,7 @@ function PutRow({ p, d, chain, signer, busy, act, price, now, relayHeaders }: { 
         </p>
       )}
       <p className="mono">
-        {p.writer === d.writer_account?.id ? <a href="#/writer">writer account</a> : <>writer {short(p.writer)}</>}
+        {p.writer === d.writer_account?.id ? <Link to="/writers">writer account</Link> : <>writer {short(p.writer)}</>}
         {p.holder && ` holder ${short(p.holder)}`}
       </p>
 
@@ -476,8 +507,7 @@ function WriteForm({ d, chain, signer, busy, act, price }: { price: Price | null
 
   return (
     <section className="card">
-      <h2>Write a put</h2>
-      <p>You lock the strike in USDC now and are paid the premium when someone buys.</p>
+      <h2 className="sr">Terms</h2>
       <div className="warning">
         <p>
           <strong>Use a new Bitcoin address that nobody else will pay, and give it to nobody.</strong>

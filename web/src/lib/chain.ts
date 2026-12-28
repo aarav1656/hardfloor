@@ -11,6 +11,7 @@ import {
   xdr,
 } from '@stellar/stellar-sdk';
 import { FRIENDBOT, HORIZON, PASSPHRASE, RPC_URL } from '../config.ts';
+import { again } from './again.ts';
 import { explain } from './errors.ts';
 
 const server = new rpc.Server(RPC_URL);
@@ -32,7 +33,7 @@ export function keypairSigner(secret: string): Signer {
 
 function previewTx(source: Account, op: xdr.Operation) {
   const tx = new TransactionBuilder(source, { fee: '1000000', networkPassphrase: PASSPHRASE }).addOperation(op).setTimeout(120).build();
-  return { tx, run: server.simulateTransaction(tx) };
+  return { tx, run: again(() => server.simulateTransaction(tx)) };
 }
 
 /** Read-only call, or a dry run that must succeed or be refused without moving anything. */
@@ -60,10 +61,11 @@ async function awaitLedger(hash: string): Promise<unknown> {
 
 async function sendSigned(signer: Signer, op: xdr.Operation, soroban: boolean): Promise<Sent> {
   try {
-    const account = await server.getAccount(signer.address);
+    const account = await again(() => server.getAccount(signer.address));
     let tx = new TransactionBuilder(account, { fee: '1000000', networkPassphrase: PASSPHRASE }).addOperation(op).setTimeout(120).build();
     if (soroban) {
-      const sim = await server.simulateTransaction(tx);
+      const unsigned = tx;
+      const sim = await again(() => server.simulateTransaction(unsigned));
       if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
       if (rpc.Api.isSimulationRestore(sim)) throw new Error('A contract entry is archived and needs a restore before this call.');
       tx = rpc.assembleTransaction(tx, sim).build();

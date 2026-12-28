@@ -48,14 +48,17 @@ const CONTRACT: Record<number, string> = {
   211: 'The owner signed this mandate before the last offer, revoke or mandate. It is void.',
 };
 
+/** The words of anything thrown. The RPC client throws plain objects with a message. */
+export const words = (err: unknown) => String((err as { message?: unknown } | null)?.message ?? err);
+
 /** Contract error number inside a simulation failure, if there is one. */
 export const contractCode = (err: unknown) => {
-  const m = /Error\(Contract, #(\d+)\)/.exec(err instanceof Error ? err.message : String(err));
+  const m = /Error\(Contract, #(\d+)\)/.exec(words(err));
   return m ? Number(m[1]) : null;
 };
 
 export function explain(err: unknown): string {
-  const text = err instanceof Error ? err.message : String(err);
+  const text = words(err);
   const code = contractCode(text);
   if (code !== null && CONTRACT[code]) return `Refused (contract error ${code}). ${CONTRACT[code]}`;
   if (/trustline entry is missing/i.test(text)) return 'This account has no USDC trustline.';

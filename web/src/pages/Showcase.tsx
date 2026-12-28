@@ -9,6 +9,7 @@ import { floorUsd, usd } from '../lib/floor.ts';
 import { useBtcPrice } from '../lib/price.ts';
 import { type Put, getPut, money } from '../lib/puts.ts';
 import { differs } from '../lib/recorded.ts';
+import { Link } from '../router.tsx';
 import { NOT_DEPLOYED, Source, TestOnly, errorText } from '../ui.tsx';
 
 export function Showcase() {
@@ -57,7 +58,6 @@ export function Showcase() {
           </dd>
         </dl>
       </div>
-      <div className="floor" aria-hidden="true" />
       <div className="below">
         <p className="paid">{put ? money(put.strike) : '······'} paid to the holder</p>
         <dl className="moved">
@@ -71,7 +71,7 @@ export function Showcase() {
         <TestOnly />
         {sale && (
           <p>
-            <a href="#/puts">Put {sale.id} is on sale now</a>
+            <Link to="/puts">Put {sale.id} is on sale now</Link>
           </p>
         )}
       </div>

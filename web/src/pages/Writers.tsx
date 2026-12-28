@@ -9,6 +9,7 @@ import { toHex } from '../lib/btc.ts';
 import { floorUsd, usd } from '../lib/floor.ts';
 import { type Put, STATUS, addr, listPuts, money } from '../lib/puts.ts';
 import { differs, fromHex } from '../lib/recorded.ts';
+import { Link } from '../router.tsx';
 import { NOT_DEPLOYED, Source, TestOnly, TxLink, errorText, short } from '../ui.tsx';
 
 type Mandate = {
@@ -118,14 +119,15 @@ export function Writers() {
 
   return (
     <>
-      <h1>Lock the money with one key. Work with another.</h1>
-      <p className="lede">
+      <div className="lead">
+        <h1>Lock the money with one key. Work with another.</h1>
+        <p>
         A writer account is a contract. Its owner key moves the USDC. Its delegate key may only offer puts on terms the owner signed, so a
         working key can live on a server without holding the money.
-      </p>
+        </p>
+      </div>
 
       <Source at={RECORDED?.at} live={!!read} error={error} changed={changed} />
-      <div className="floor" aria-hidden="true" />
       <div className="keys">
         <section className="key" aria-labelledby="owner-key">
           <h2 id="owner-key">Owner key</h2>
@@ -167,7 +169,7 @@ export function Writers() {
         Someone who steals the delegate key can sell puts at the owner's own worst terms. They cannot send the USDC anywhere.
       </p>
       <h2>Rules for a writer</h2>
-      <ul>
+      <ul className="points">
         <li>List a Bitcoin address in one account only. The puts contract counts a payment once per writer, so one payment to an address shared by two accounts pays out twice.</li>
         <li>Ending the mandate stops new offers. Offers already on sale stay on sale: cancel them first.</li>
         <li>The mandate, its Bitcoin addresses and its limits are public.</li>
@@ -225,7 +227,7 @@ export function Writers() {
         <p>The payments are strangers' real mainnet transactions, not the holders'. The length of a floor is its term in Bitcoin blocks.</p>
         <TestOnly />
         <p>
-          <a href="#/puts">All puts</a>
+          <Link to="/puts">All puts</Link>
         </p>
       </section>
 

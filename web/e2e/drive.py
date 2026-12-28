@@ -46,17 +46,24 @@ drain_events()
 cdp("Emulation.setDeviceMetricsOverride", width=WIDTH, height=900, deviceScaleFactor=1, mobile=WIDTH < 500)
 cdp("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "reduce"}])
 cdp("Page.navigate", url=URL + "/")
-wait("!!document.querySelector('.receipt .big') && /USD/.test(document.querySelector('.receipt .big').textContent)")
-check("overview")
+wait("!!document.querySelector('.beats .sum') && /USDC/.test(document.querySelector('.beat-usdc .sum').textContent)")
+check("home")
 
 for page, ready in (
+    ("how-it-works", "!!document.querySelector('.stations')"),
+    ("why", "!!document.querySelector('.said')"),
+    ("no-oracle", "!!document.querySelector('.measured li')"),
+    ("before-you-send", "!!document.querySelector('.rules')"),
+    ("proof", "/USD/.test(document.querySelector('.receipt .big')?.textContent)"),
+    ("puts/write", "!!document.querySelector('form.grid')"),
     ("try", "!!document.querySelector('.run li')"),
-    ("puts", "/Blocks behind the public tip|deployments/.test(document.querySelector('main').innerText)"),
-    ("writer", "/USDC in the account|deployment file|deployments/.test(document.querySelector('main').innerText)"),
+    ("puts", "!!document.querySelector('.put')"),
+    ("puts/headers", "/Blocks behind the public tip|deployments/.test(document.querySelector('main').innerText)"),
+    ("writers", "/USDC in the account|deployment file|deployments/.test(document.querySelector('main').innerText)"),
 ):
-    js(f"location.hash = '#/{page}'")
+    js(f"history.pushState(null, '', '/{page}'); dispatchEvent(new PopStateEvent('popstate'))")
     wait(ready)
-    check(page)
+    check(page.replace('/', '-'))
     if page == "try" and os.environ.get("E2E_RUN", "1") == "1":
         js("[...document.querySelectorAll('main button')].find(b => b.textContent === 'Run the whole put').click()")
         wait("!!document.querySelector('.success, .failure')", 900)

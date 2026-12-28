@@ -29,8 +29,10 @@ export function TryIt() {
   const current = notes.reduce((last, n, i) => (n.length ? i : last), -1);
   return (
     <>
-      <h1>Try it</h1>
-      <p className="lede">One button runs a whole put on Stellar testnet against real Bitcoin mainnet blocks. You need no wallet and no bitcoin.</p>
+      <div className="title">
+        <h1>Run a whole put</h1>
+        <p>One button, Stellar testnet, real Bitcoin mainnet blocks. You need no wallet and no bitcoin.</p>
+      </div>
       <p className="warning">
         <strong>The Bitcoin payment in this run is a stranger's real mainnet transaction, not yours.</strong> Its receiving address plays the
         writer's address. The USDC is testnet USDC and has no value.
