@@ -197,7 +197,7 @@ function PutRow({ p, d, chain, signer, busy, act, price }: { price: number | nul
       </h3>
       <p className="floorline">
         <strong>Floor {usd(floorUsd(p.strike, p.sats))} per BTC</strong>
-        <span>{price ? `BTC today ${usd(price)}` : 'BTC price not available'}</span>
+        <span>{price ? `BTC today ${usd(price)}` : 'reading the BTC price'}</span>
       </p>
       <p>
         Right to sell {p.sats.toLocaleString('en-US')} sats for <strong>{money(p.strike)}</strong>, premium {money(p.premium)}. Last block{' '}
@@ -379,7 +379,7 @@ function WriteForm({ d, chain, signer, busy, act, price }: { price: number | nul
       {floor && (
         <p className="floorline">
           <strong>Floor {usd(floor)} per BTC</strong>
-          <span>{price ? `BTC today ${usd(price)}` : 'BTC price not available'}</span>
+          <span>{price ? `BTC today ${usd(price)}` : 'reading the BTC price'}</span>
         </p>
       )}
       <form onSubmit={submit} className="grid">
