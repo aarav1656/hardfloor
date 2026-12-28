@@ -24,15 +24,15 @@ It plays the whole story on testnet with fresh accounts: deploy, lock the strike
 |---|---|
 | Bitcoin headers | [CBV4F4E3K6DR6KC7JLI53NXE7PFZKKYKRQKRFL7O4EDA4SLMKFBNJ7HD](https://stellar.expert/explorer/testnet/contract/CBV4F4E3K6DR6KC7JLI53NXE7PFZKKYKRQKRFL7O4EDA4SLMKFBNJ7HD) |
 | Puts | [CDK7OWIQBUUQJWZJSACE4UOT76ANDX4JOJ2BMFJRBNAFLEE5R4CMFLN5](https://stellar.expert/explorer/testnet/contract/CDK7OWIQBUUQJWZJSACE4UOT76ANDX4JOJ2BMFJRBNAFLEE5R4CMFLN5) |
-| Writer account | [CCOELVG4QIDIB32YE3PMLZP6ZUZQKW55CK34A3ANHI6NQJGVQIEE2ABN](https://stellar.expert/explorer/testnet/contract/CCOELVG4QIDIB32YE3PMLZP6ZUZQKW55CK34A3ANHI6NQJGVQIEE2ABN) |
+| Writer account | [CB4SX6QQ5DYMH6ML2H4DHQGSQVWNDVWCOCCKHNHMS64UUNLZKW5Z5OHW](https://stellar.expert/explorer/testnet/contract/CB4SX6QQ5DYMH6ML2H4DHQGSQVWNDVWCOCCKHNHMS64UUNLZKW5Z5OHW) |
 
 | What happened | Transaction |
 |---|---|
 | Real mainnet headers relayed | [4951735a](https://stellar.expert/explorer/testnet/tx/4951735aa46c8dec120ef2cdef8c1b13ca703cefe61373f548c2a3acc5f67970) |
 | Payment proved, holder paid 18.31005 USDC | [cbb5e9a2](https://stellar.expert/explorer/testnet/tx/cbb5e9a221d5564740d102665f23412072e20b916bba899bdf3865b5c48cd4d6) |
-| An owner signs a mandate with ML-DSA-65, a post-quantum key | [be7becaf](https://stellar.expert/explorer/testnet/tx/be7becafd191e63f0efbc07ba71d925e5467e74c9ce5d5746db8ca16b24ffebb) |
-| Its delegate offers a put with a plain Stellar key | [ee6b0a46](https://stellar.expert/explorer/testnet/tx/ee6b0a4685ce6742a317cddd089ef9ed990d217b2ecc859076bbfcf8bea8af2d) |
-| That put is settled by a payment in block 981,990 | [a2d60293](https://stellar.expert/explorer/testnet/tx/a2d60293bb78b7d24b079f9785f19f1062a05ee8fb7c8749bb6bb7c9b293f2a2) |
+| An owner signs a mandate with ML-DSA-65, a post-quantum key | [37332652](https://stellar.expert/explorer/testnet/tx/37332652f08c1e68cc5aab69b4157554401dd9e46f7d86c8f134478f0f0367f3) |
+| Its delegate puts four floors on sale with one signature | [0a0b3491](https://stellar.expert/explorer/testnet/tx/0a0b3491a4dc1fe8ee971bb320681c30429337c51723540153d0253e6d93ebb6) |
+| Two of them are settled, each by its own payment in block 981,996 | [0e8e8a73](https://stellar.expert/explorer/testnet/tx/0e8e8a73431d7bc5b599b569cb6e8dca7a1ebed2bc3a2a955f1045629f62f714) and [4cc6e95b](https://stellar.expert/explorer/testnet/tx/4cc6e95b9369e787b5271c70a699d74176798f4cb3767645b66249c41069d843) |
 
 Check all of it without keys. The script reads every recorded transaction, compares the deployed code with your local build and the contract's blocks with two public Bitcoin APIs, and exits 1 on any mismatch:
 
@@ -100,11 +100,11 @@ A desk that writes puts every day needs a key online. With a plain account that 
 | Key | What it can do |
 |---|---|
 | **Owner**, an ML-DSA-65 key (FIPS 204, post-quantum, CAP-87) | Everything: move USDC, sign a mandate, end it, hand the account over |
-| **Delegate**, any Stellar address (CAP-71) | Offer a put on the terms the owner signed, cancel an unsold offer, collect a credit |
+| **Delegate**, any Stellar address (CAP-71) | Offer puts on the terms the owner signed, cancel an unsold offer, collect a credit |
 
 The mandate fixes the Bitcoin addresses, the highest price per bitcoin, the lowest premium, a budget, the last sale time and the last expiry block. The `puts` contract is unchanged and does not know any of this: it asks the writer to authorize, and the account answers.
 
-**Someone who steals the delegate key can sell puts at the owner's own worst terms. They cannot send the USDC anywhere.** On testnet the delegate was refused a transfer, a mandate of its own, an unlisted address and a price one unit too high. A mandate signed earlier and delivered late was refused as well. Play it yourself:
+**Someone who steals the delegate key can sell puts at the owner's own worst terms. They cannot send the USDC anywhere.** On testnet the delegate was refused a transfer, a mandate of its own, an unlisted address and a price above the ceiling. A mandate signed earlier and delivered late was refused as well. Play it yourself:
 
 ```sh
 (cd web && npm ci) && node ops/writer.mjs
@@ -112,9 +112,22 @@ The mandate fixes the Bitcoin addresses, the highest price per bitcoin, the lowe
 
 It needs Node 24.8 or newer. It waits for nothing but a payment the contract has not seen: if the contract is already at the tip, it says how many Bitcoin blocks to wait.
 
+### A ladder of floors in one signature
+
+Small holders need different sizes, floors and dates. One call, `offer`, puts them all on sale together, or none of them if one breaks a term. Each put keeps its whole strike locked and has its own Bitcoin address, so one payment never settles two. In the recorded run four puts went on sale under one delegate signature, for 9,360,560 instructions, and two holders were paid by two separate Bitcoin payments. Those payments are strangers' real mainnet transactions, not the holders'.
+
+| Put | Floor | Size | Last block | State when recorded |
+|---|---|---|---|---|
+| 28 | 44,000 USD per BTC | 22,107 sats | 983009 | Settled, payment [1c8d6b89](https://mempool.space/tx/1c8d6b89c55e94b726d74858c9563ccd0148fdfc8ca19ec427a00dd8c840893c), payout [0e8e8a73](https://stellar.expert/explorer/testnet/tx/0e8e8a73431d7bc5b599b569cb6e8dca7a1ebed2bc3a2a955f1045629f62f714) |
+| 29 | 42,000 USD per BTC | 31,239 sats | 984017 | Settled, payment [93121fad](https://mempool.space/tx/93121fad06b953a338117a86bb8460786b91f5230ff6c4fc6c2fbeac46a33705), payout [4cc6e95b](https://stellar.expert/explorer/testnet/tx/4cc6e95b9369e787b5271c70a699d74176798f4cb3767645b66249c41069d843) |
+| 30 | 40,000 USD per BTC | 40,000 sats | 986033 | On sale |
+| 31 | 44,000 USD per BTC | 20,000 sats | 983009 | Cancelled by the delegate |
+
 Rules for an owner:
 
 - List a Bitcoin address in one account only. `puts` counts a payment once per writer, so one payment to an address shared by two accounts pays out twice.
+- Fund only an account you deployed yourself, or compare its code and its `puts()` address first.
+- To take back a signed mandate, end the mandate and sign a new one.
 - Ending the mandate stops new offers. Offers on sale stay on sale, so cancel them first.
 - The mandate, its addresses and its limits are public.
 - Nobody can recover a lost owner key, and the USDC in the account stays with it.
