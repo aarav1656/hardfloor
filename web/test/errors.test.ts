@@ -7,6 +7,12 @@ test('an answer of the RPC that is not an Error is still told in words', () => {
   assert.equal(explain({ code: -32603, message: 'could not read the ledger' }), 'could not read the ledger');
 });
 
+test('a signature the user rejects in the wallet is told plainly, and a contract refusal is not hidden by it', () => {
+  const said = 'Signing was cancelled. Nothing was sent.';
+  for (const m of ['User declined access', 'The user rejected the request', 'Request denied', 'Transaction cancelled by user']) assert.equal(explain({ code: -4, message: m }), said);
+  assert.equal(explain(new Error('Error(Contract, #106) cancel')), 'Refused (contract error 106). That put is not open for sale.');
+});
+
 test('a read is asked again after an RPC fault, and a refusal of the contract is not', async () => {
   let asked = 0;
   const flaky = async () => {

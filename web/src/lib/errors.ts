@@ -63,5 +63,6 @@ export function explain(err: unknown): string {
   if (code !== null && CONTRACT[code]) return `Refused (contract error ${code}). ${CONTRACT[code]}`;
   if (/trustline entry is missing/i.test(text)) return 'This account has no USDC trustline.';
   if (/balance is not sufficient|resulting balance/i.test(text)) return 'Not enough USDC or XLM in this account.';
+  if (/reject|denied|declined|cancel/i.test(text)) return 'Signing was cancelled. Nothing was sent.';
   return text.length > 300 ? text.slice(0, 300) + '...' : text;
 }
