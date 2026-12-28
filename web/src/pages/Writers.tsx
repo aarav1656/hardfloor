@@ -1,0 +1,212 @@
+import { sha256 } from '@noble/hashes/sha2.js';
+import { StrKey } from '@stellar/stellar-sdk';
+import { useEffect, useState } from 'react';
+import { EXPLORER } from '../config.ts';
+import { DEPLOYMENT } from '../deployment.ts';
+import { view } from '../lib/chain.ts';
+import { contractCode, explain } from '../lib/errors.ts';
+import { toHex } from '../lib/btc.ts';
+import { type Put, STATUS, addr, listPuts, money } from '../lib/puts.ts';
+import { NOT_DEPLOYED, TestOnly, TxLink, errorText, short } from '../ui.tsx';
+
+type Mandate = {
+  delegate: string;
+  scripts: Uint8Array[];
+  max_price: bigint;
+  min_premium_bps: number;
+  budget: bigint;
+  valid_until: bigint;
+  last_expiry_height: number;
+};
+
+type Live = { owner: Uint8Array; mandate: Mandate | null; usdc: bigint | null; puts: Put[] };
+
+/** One square per byte, 32 to a row: the key as the contract holds it. */
+function KeyBytes({ bytes, label }: { bytes: Uint8Array; label: string }) {
+  return (
+    <svg className="keybytes" viewBox={`0 0 32 ${Math.ceil(bytes.length / 32)}`} role="img" aria-label={label} shapeRendering="crispEdges">
+      {Array.from(bytes, (v, i) => (
+        <rect key={i} x={i % 32} y={Math.floor(i / 32)} width="1" height="1" fillOpacity={0.12 + (v / 255) * 0.88} />
+      ))}
+    </svg>
+  );
+}
+
+const when = (secs: bigint) => new Date(Number(secs) * 1000).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+
+export function Writers() {
+  const d = DEPLOYMENT;
+  const w = d?.writer_account;
+  const [live, setLive] = useState<Live | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (!d || !w) return;
+    Promise.all([
+      view<Uint8Array>(w.id, 'owner'),
+      view<Mandate | null>(w.id, 'mandate'),
+      view<bigint>(d.cash.sac, 'balance', [addr(w.id)]).catch(() => null),
+      listPuts(d.puts.id),
+    ]).then(
+      ([owner, mandate, usdc, all]) => setLive({ owner, mandate, usdc, puts: all.filter((p) => p.writer === w.id) }),
+      (err) => setError(errorText(err)),
+    );
+  }, [d, w]);
+
+  if (!d) return <p className="failure">{NOT_DEPLOYED}</p>;
+  if (!w) return <p className="failure">This build's deployment file has no writer account yet.</p>;
+
+  const m = live?.mandate;
+  const delegateKey = m && StrKey.isValidEd25519PublicKey(m.delegate) ? StrKey.decodeEd25519PublicKey(m.delegate) : null;
+  const digest = live ? toHex(sha256(live.owner)) : '';
+  const refused = w.steps.filter((s) => s.refused);
+  const ledger = w.steps.filter((s) => s.hash);
+
+  return (
+    <>
+      <h1>Lock the money with one key. Work with another.</h1>
+      <p className="lede">
+        A writer account is a contract. Its owner key moves the USDC. Its delegate key may only offer puts on terms the owner signed, so a
+        working key can live on a server without holding the money.
+      </p>
+
+      <div className="floor" aria-hidden="true" />
+      <div className="keys">
+        <section className="key" aria-labelledby="owner-key">
+          <h2 id="owner-key">Owner key</h2>
+          {live ? (
+            <KeyBytes bytes={live.owner} label={`The owner key, ${live.owner.length.toLocaleString('en-US')} bytes, one square per byte`} />
+          ) : (
+            <p>Reading the contract...</p>
+          )}
+          <p className="mono">
+            ML-DSA-65, a post-quantum signature
+            {live && (
+              <>
+                <br />
+                {live.owner.length.toLocaleString('en-US')} bytes, sha256 {digest.slice(0, 8)}...{digest.slice(-8)}
+              </>
+            )}
+          </p>
+          <h3>Can do anything</h3>
+          <ul>
+            <li>Move the USDC</li>
+            <li>Write and replace the mandate</li>
+            <li>End the mandate at once, with any older one still on its way</li>
+            <li>Hand the account to a new key</li>
+          </ul>
+        </section>
+        <section className="key" aria-labelledby="delegate-key">
+          <h2 id="delegate-key">Delegate key</h2>
+          {delegateKey && <KeyBytes bytes={delegateKey} label="The delegate key, 32 bytes, one square per byte" />}
+          <p className="mono">
+            {m ? m.delegate : w.delegate}
+            {delegateKey && <><br />32 bytes</>}
+          </p>
+          <h3>Can do three things</h3>
+          <ul>
+            <li>Offer a put on the owner's terms</li>
+            <li>Cancel any unsold offer of the account</li>
+            <li>Collect a credit</li>
+          </ul>
+          <p>Every other call is refused.</p>
+        </section>
+      </div>
+      <p>
+        Someone who steals the delegate key can sell puts at the owner's own worst terms. They cannot send the USDC anywhere.
+      </p>
+      <h2>Rules for a writer</h2>
+      <ul>
+        <li>List a Bitcoin address in one account only. The puts contract counts a payment once per writer, so one payment to an address shared by two accounts pays out twice.</li>
+        <li>Ending the mandate stops new offers. Offers already on sale stay on sale: cancel them first.</li>
+        <li>The mandate, its Bitcoin addresses and its limits are public.</li>
+        <li>If the owner key is lost, nobody can move the USDC that is in the account.</li>
+      </ul>
+
+      <section className="card" aria-labelledby="account">
+        <h2 id="account">The account</h2>
+        {error && <p className="failure">{error}</p>}
+        {!live && !error && <p>Reading the contract...</p>}
+        {live && (
+          <dl className="facts">
+            <dt>Contract</dt>
+            <dd>
+              <a href={`${EXPLORER}/contract/${w.id}`} target="_blank" rel="noreferrer">
+                {w.id}
+              </a>
+            </dd>
+            <dt>USDC in the account</dt>
+            <dd>{live.usdc === null ? 'no USDC trustline' : money(live.usdc)}</dd>
+            {m ? (
+              <>
+                <dt>Highest price per bitcoin</dt>
+                <dd>{money(m.max_price)}</dd>
+                <dt>Lowest premium</dt>
+                <dd>{m.min_premium_bps / 100}% of the strike</dd>
+                <dt>Budget left</dt>
+                <dd>{money(m.budget)}</dd>
+                <dt>Addresses left</dt>
+                <dd>{m.scripts.length}, one put each</dd>
+                <dt>No offers after</dt>
+                <dd>{when(m.valid_until)}</dd>
+                <dt>Last expiry block</dt>
+                <dd>{m.last_expiry_height}</dd>
+              </>
+            ) : (
+              <>
+                <dt>Mandate</dt>
+                <dd>none: the delegate can do nothing</dd>
+              </>
+            )}
+          </dl>
+        )}
+      </section>
+
+      <section className="card" aria-labelledby="its-puts">
+        <h2 id="its-puts">Its puts</h2>
+        {live?.puts.length === 0 && <p>This account has written no put.</p>}
+        <ul className="plainlist">
+          {live?.puts.map((p) => (
+            <li key={String(p.id)}>
+              Put {String(p.id)} <span className="chip">{STATUS[p.status]}</span> {p.sats.toLocaleString('en-US')} sats for {money(p.strike)}
+            </li>
+          ))}
+        </ul>
+        <p>
+          Put {w.puts.settled} was settled by a payment that was a stranger's real mainnet transaction, not the holder's:{' '}
+          <a href={`https://mempool.space/tx/${w.payment.txid}`} target="_blank" rel="noreferrer">
+            {short(w.payment.txid)}
+          </a>
+          , {w.payment.value.toLocaleString('en-US')} sats in block {w.payment.height.toLocaleString('en-US')}.
+        </p>
+        <TestOnly />
+        <p>
+          <a href="#/puts">All puts</a>
+        </p>
+      </section>
+
+      <section className="card" aria-labelledby="refused">
+        <h2 id="refused">Refused calls</h2>
+        <ul className="plainlist">
+          {refused.map((s) => (
+            <li key={s.step}>
+              <strong>{s.step}</strong>
+              <br />
+              {contractCode(s.refused) !== null ? explain(s.refused) : `Refused by the signature check (${s.refused}).`}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="card" aria-labelledby="ledger">
+        <h2 id="ledger">On the ledger</h2>
+        <ul className="plainlist">
+          {ledger.map((s) => (
+            <li key={s.hash}>
+              {s.step} <TxLink hash={s.hash!} />
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+}

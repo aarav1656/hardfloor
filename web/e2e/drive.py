@@ -49,7 +49,11 @@ cdp("Page.navigate", url=URL + "/")
 wait("!!document.querySelector('.receipt .big') && /USD/.test(document.querySelector('.receipt .big').textContent)")
 check("overview")
 
-for page, ready in (("try", "!!document.querySelector('.run li')"), ("puts", "/All puts|deployments/.test(document.querySelector('main').innerText)")):
+for page, ready in (
+    ("try", "!!document.querySelector('.run li')"),
+    ("puts", "/Blocks behind the public tip|deployments/.test(document.querySelector('main').innerText)"),
+    ("writer", "/USDC in the account|deployment file|deployments/.test(document.querySelector('main').innerText)"),
+):
     js(f"location.hash = '#/{page}'")
     wait(ready)
     check(page)

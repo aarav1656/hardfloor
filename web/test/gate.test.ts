@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type GateInput, SAFE_MARGIN_BLOCKS, addressGate } from '../src/lib/gate.ts';
+import { type BuyInput, type GateInput, SAFE_MARGIN_BLOCKS, addressGate, buyGate, tipFreshness } from '../src/lib/gate.ts';
 
 const ok: GateInput = {
   sold: true,
@@ -29,4 +29,22 @@ test('address is shown only when every condition holds', () => {
     assert.equal(out.show, false);
     assert.match(out.reasons.join(' '), why);
   }
+});
+
+test('a tip is stale only when older than the limit, exactly equal is fresh', () => {
+  assert.deepEqual(tipFreshness(10_000, 10_000 - 14_400, 14_400), { ageSecs: 14_400, stale: false, freshForSecs: 0 });
+  assert.deepEqual(tipFreshness(10_000, 10_000 - 14_401, 14_400), { ageSecs: 14_401, stale: true, freshForSecs: 0 });
+  assert.deepEqual(tipFreshness(10_000, 9_000, 14_400), { ageSecs: 1000, stale: false, freshForSecs: 13_400 });
+});
+
+test('buying is refused for a stale tip, a closed sale and an expiry too close to the tip', () => {
+  const open: BuyInput = { now: 10_000, sellBy: 10_000, expiryHeight: 1036, maxTipAge: 3600, minExpiryBlocks: 36, contractTip: { height: 1000, time: 9_000 } };
+  assert.deepEqual(buyGate(open), { stale: false, reasons: [] });
+  const refused: [Partial<BuyInput>, RegExp][] = [
+    [{ contractTip: { height: 1000, time: 10_000 - 3601 } }, /stale/],
+    [{ now: 10_001 }, /closed/],
+    [{ expiryHeight: 1035 }, /under 36 blocks/],
+  ];
+  for (const [change, why] of refused) assert.match(buyGate({ ...open, ...change }).reasons.join(' '), why);
+  assert.equal(buyGate({ ...open, contractTip: { height: 1000, time: 10_000 - 3601 } }).stale, true);
 });

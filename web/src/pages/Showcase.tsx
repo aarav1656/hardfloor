@@ -33,8 +33,8 @@ export function Showcase() {
           {put ? usd(floorUsd(put.strike, put.sats)) : '······'}
         </p>
         <p className="unit">
-          floor per bitcoin. BTC was {usd(Number(demo.price.btc_usd))} when it was written
-          {today ? `, ${usd(today)} today` : ''}.
+          floor per bitcoin. Reference price when it was written: {usd(Number(demo.price.btc_usd))}
+          {today ? `. Reference price today: ${usd(today.usd)} (${today.source})` : ''}.
         </p>
         <dl className="moved">
           <dt>Size</dt>

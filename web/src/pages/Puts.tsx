@@ -3,16 +3,16 @@ import type { Deployment } from '../config.ts';
 import { DEPLOYMENT } from '../deployment.ts';
 import { addressToScript, buildEvidence, displayHash, payingOutput, scriptToAddress } from '../lib/btc.ts';
 import { type Signer, invoke, trust, view } from '../lib/chain.ts';
-import { floorUsd, nearMarket, usd } from '../lib/floor.ts';
-import { addressGate } from '../lib/gate.ts';
-import { useBtcPrice } from '../lib/price.ts';
+import { duration, floorUsd, nearMarket, usd } from '../lib/floor.ts';
+import { addressGate, buyGate, tipFreshness } from '../lib/gate.ts';
+import { type Price, useBtcPrice } from '../lib/price.ts';
 import {
   type Put, STATUS, addr, cashAsset, contractTip, exerciseArgs, getPut, i128, listPuts, money, relay, u32, u64, units, writeArgs,
 } from '../lib/puts.ts';
 import { assertUnused, blockHash, evidenceFor, tipHeight } from '../lib/sources.ts';
-import { savedAccount, throwawayAccount } from '../lib/throwaway.ts';
+import { relayAccount, savedAccount, throwawayAccount } from '../lib/throwaway.ts';
 import { connectWallet } from '../lib/wallet.ts';
-import { NOT_DEPLOYED, TestOnly, TxLink, errorText, short } from '../ui.tsx';
+import { NOT_DEPLOYED, OneAddress, PriceNote, ProofWindow, TestOnly, TxLink, errorText, refPrice, short } from '../ui.tsx';
 
 type Chain = {
   contract: { height: number; hash: string; time: number };
@@ -25,7 +25,18 @@ async function readChain(d: Deployment): Promise<Chain> {
   return { contract, publicTip, publicHash: await blockHash(contract.height) };
 }
 
-type Act = (label: string, job: (note: (t: string) => void) => Promise<string | void>) => void;
+type Done = string | { text: string; hash?: string } | void;
+type Act = (label: string, job: (note: (t: string) => void) => Promise<Done>) => void;
+
+/** Whole seconds, moved every 30 s so ages tick without refetching. */
+function useNow() {
+  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  useEffect(() => {
+    const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  return now;
+}
 
 export function Puts() {
   if (!DEPLOYMENT) {
@@ -41,6 +52,7 @@ export function Puts() {
 
 function Desk({ d }: { d: Deployment }) {
   const price = useBtcPrice();
+  const now = useNow();
   const [signer, setSigner] = useState<Signer | null>(savedAccount);
   const [held, setHeld] = useState<{ usdc: bigint | null; credit: bigint } | null>(null);
   const [puts, setPuts] = useState<Put[] | null>(null);
@@ -77,8 +89,8 @@ function Desk({ d }: { d: Deployment }) {
     setLog(null);
     let outcome: { ok: boolean; text: string; hash?: string };
     try {
-      const hash = await job(setBusy);
-      outcome = { ok: true, text: `${label}: done.`, hash: hash || undefined };
+      const done = await job(setBusy);
+      outcome = typeof done === 'object' ? { ok: true, ...done } : { ok: true, text: `${label}: done.`, hash: done || undefined };
     } catch (err) {
       outcome = { ok: false, text: `${label}: ${errorText(err)}` };
     }
@@ -89,15 +101,26 @@ function Desk({ d }: { d: Deployment }) {
     setBusy(null);
   };
 
+  // one click, no wallet: a throwaway account with test XLM only sends the headers
+  const relayHeaders = () =>
+    act('Relay headers', async (note) => {
+      const sender = signer ?? (await relayAccount(note));
+      const sent = await relay(sender, d.headers.id, note);
+      return sent.hashes.length
+        ? { text: `Relay headers: the contract now holds block ${sent.height}.`, hash: sent.hashes.at(-1) }
+        : { text: `Relay headers: the contract already holds the public tip, block ${sent.height}. Nothing to send.` };
+    });
+
   const me = signer?.address;
   const first = (p: Put) => STATUS[p.status] === 'Open' || (!!me && (p.writer === me || p.holder === me));
-  const row = (p: Put) => <PutRow key={String(p.id)} price={price} p={p} d={d} chain={chain} signer={signer} busy={!!busy} act={act} />;
+  const row = (p: Put) => <PutRow key={String(p.id)} price={price} now={now} p={p} d={d} chain={chain} signer={signer} busy={!!busy} act={act} relayHeaders={relayHeaders} />;
 
   return (
     <>
       <h1>Puts</h1>
+      <PriceNote />
       <section className="card">
-        <h2>Account and Bitcoin headers</h2>
+        <h2>Account</h2>
         <div className="row">
           {signer ? (
             <span className="mono">{short(signer.address)}</span>
@@ -125,12 +148,6 @@ function Desk({ d }: { d: Deployment }) {
               Withdraw credit
             </button>
           )}
-          <button
-            disabled={!signer || !!busy}
-            onClick={() => act('Relay headers', async (note) => (await relay(signer!, d.headers.id, note)).hashes.at(-1))}
-          >
-            Relay headers
-          </button>
         </div>
         {held && (
           <p className="mono">
@@ -138,19 +155,10 @@ function Desk({ d }: { d: Deployment }) {
             {held.credit > 0n && `, ${money(held.credit)} waiting to be withdrawn`}
           </p>
         )}
-        {chain && (
-          <dl className="facts">
-            <dt>Bitcoin tip, public sources</dt>
-            <dd>{chain.publicTip}</dd>
-            <dt>Tip the contract holds</dt>
-            <dd>
-              {chain.contract.height} ({chain.publicTip - chain.contract.height} blocks behind)
-              {chain.contract.hash !== chain.publicHash && ' on a different block from the public sources'}
-            </dd>
-          </dl>
-        )}
-        {!signer && <p>Connect a testnet wallet to write, buy, exercise or relay. Reading needs no wallet.</p>}
+        {!signer && <p>Connect a testnet wallet to write, buy or exercise. Reading and relaying headers need no wallet.</p>}
       </section>
+
+      <HeadersPanel d={d} chain={chain} now={now} busy={!!busy} signer={signer} relayHeaders={relayHeaders} />
 
       <div aria-live="polite">
         {busy && <p className="working">{busy}...</p>}
@@ -180,9 +188,61 @@ function Desk({ d }: { d: Deployment }) {
   );
 }
 
-function PutRow({ p, d, chain, signer, busy, act, price }: { price: number | null; p: Put; d: Deployment; chain: Chain | null; signer: Signer | null; busy: boolean; act: Act }) {
+function HeadersPanel({ d, chain, now, busy, signer, relayHeaders }: { d: Deployment; chain: Chain | null; now: number; busy: boolean; signer: Signer | null; relayHeaders: () => void }) {
+  const fresh = chain && tipFreshness(now, chain.contract.time, d.puts.max_tip_age_secs);
+  return (
+    <section className="card" aria-labelledby="headers">
+      <h2 id="headers">Bitcoin headers</h2>
+      {!chain && <p>Reading the contract...</p>}
+      {chain && fresh && (
+        <>
+          <p className={fresh.stale ? 'failure' : 'success'}>{fresh.stale ? 'Stale: relay headers before buying' : 'Fresh: puts can be bought'}</p>
+          <dl className="facts">
+            <dt>Block the contract holds</dt>
+            <dd>
+              {chain.contract.height}, {duration(fresh.ageSecs)} old
+              {chain.contract.hash !== chain.publicHash && ' (a different block from the public sources)'}
+            </dd>
+            <dt>Oldest it accepts for a purchase</dt>
+            <dd>{duration(d.puts.max_tip_age_secs)}</dd>
+            {!fresh.stale && (
+              <>
+                <dt>Fresh for another</dt>
+                <dd>{duration(fresh.freshForSecs)}</dd>
+              </>
+            )}
+            <dt>Blocks behind the public tip</dt>
+            <dd>
+              {chain.publicTip - chain.contract.height} (public tip {chain.publicTip})
+            </dd>
+          </dl>
+        </>
+      )}
+      <p className="row">
+        <button disabled={busy} onClick={relayHeaders}>
+          Relay headers
+        </button>
+      </p>
+      <p className="fine">Anyone may relay.{!signer && ' With no wallet connected, a throwaway testnet account with test XLM sends them.'}</p>
+    </section>
+  );
+}
+
+function PutRow({ p, d, chain, signer, busy, act, price, now, relayHeaders }: { price: Price | null; now: number; p: Put; d: Deployment; chain: Chain | null; signer: Signer | null; busy: boolean; act: Act; relayHeaders: () => void }) {
   const status = STATUS[p.status];
   const me = signer?.address;
+  const buy = chain
+    ? buyGate({
+        now,
+        sellBy: Number(p.sell_by),
+        expiryHeight: p.expiry_height,
+        maxTipAge: d.puts.max_tip_age_secs,
+        minExpiryBlocks: d.puts.min_expiry_blocks,
+        contractTip: chain.contract,
+      })
+    : { stale: false, reasons: ['Reading the contract headers.'] };
+  const live = status === 'Open' || status === 'Sold';
+  const blocksLeft = chain ? p.expiry_height - chain.publicTip : null;
   const [txid, setTxid] = useState('');
   const send = (fn: string, args: Parameters<typeof invoke>[3]) => async () => (await invoke(signer!, d.puts.id, fn, args)).hash;
 
@@ -209,15 +269,24 @@ function PutRow({ p, d, chain, signer, busy, act, price }: { price: number | nul
       </h3>
       <p className="floorline">
         <strong>Floor {usd(floorUsd(p.strike, p.sats))} per BTC</strong>
-        <span>{price ? `BTC today ${usd(price)}` : 'reading the BTC price'}</span>
+        <span>{refPrice(price)}</span>
       </p>
       <p>
-        Right to sell {p.sats.toLocaleString('en-US')} sats for <strong>{money(p.strike)}</strong>, premium {money(p.premium)}. Last block{' '}
-        {p.expiry_height}.
+        Right to sell {p.sats.toLocaleString('en-US')} sats for <strong>{money(p.strike)}</strong>, premium {money(p.premium)}.
+        {!live && ` Last block ${p.expiry_height}.`}
         {status === 'Sold' && ` A payment needs ${p.conf} confirmations.`}
       </p>
+      {live && (
+        <p>
+          <strong>
+            Last safe block {p.expiry_height}
+            {blocksLeft !== null && (blocksLeft > 0 ? ` (about ${duration(blocksLeft * 600)} from now)` : ' (already reached)')}.
+          </strong>{' '}
+          A payment mined after block {p.expiry_height} is lost.
+        </p>
+      )}
       <p className="mono">
-        writer {short(p.writer)}
+        {p.writer === d.writer_account?.id ? <a href="#/writer">writer account</a> : <>writer {short(p.writer)}</>}
         {p.holder && ` holder ${short(p.holder)}`}
       </p>
 
@@ -227,10 +296,26 @@ function PutRow({ p, d, chain, signer, busy, act, price }: { price: number | nul
             Cancel and take back the strike
           </button>
         )}
-        {status === 'Open' && signer && me !== p.writer && (
-          <button disabled={busy} onClick={() => act(`Buy put ${p.id}`, send('buy', [u64(p.id), addr(signer.address)]))}>
-            Buy for {money(p.premium)}
-          </button>
+        {status === 'Open' && me !== p.writer && (
+          <>
+            <button
+              disabled={busy || !signer || buy.reasons.length > 0}
+              onClick={() => signer && act(`Buy put ${p.id}`, send('buy', [u64(p.id), addr(signer.address)]))}
+            >
+              Buy for {money(p.premium)}
+            </button>
+            {!signer && <span>Choose an account at the top of this page to buy.</span>}
+            {buy.reasons.map((r) => (
+              <span key={r} className="failure">
+                {r}
+              </span>
+            ))}
+            {buy.stale && (
+              <button disabled={busy} onClick={relayHeaders}>
+                Relay headers
+              </button>
+            )}
+          </>
         )}
         {status === 'Sold' && chain && chain.publicTip >= p.expiry_height + p.conf && !p.reclaim_at && (
           <button className="plain" disabled={busy || !signer} onClick={() =>
@@ -304,8 +389,9 @@ function PayPanel({ p, d, chain, signer }: { p: Put; d: Deployment; chain: Chain
       <ul>
         <li>Pay from your own wallet. A large batch, such as an exchange withdrawal over 120 KB, can never be proven.</li>
         <li>Set a high fee so the payment is mined in time.</li>
-        <li>Prove it soon. About 27 days after block {p.expiry_height} a proof can stop working.</li>
+        <li>Prove it soon after block {p.expiry_height}.</li>
       </ul>
+      <ProofWindow />
       <TestOnly />
       <button className="plain" onClick={reveal}>
         Check and show the address to pay
@@ -334,12 +420,12 @@ function PayPanel({ p, d, chain, signer }: { p: Put; d: Deployment; chain: Chain
   );
 }
 
-function WriteForm({ d, chain, signer, busy, act, price }: { price: number | null; d: Deployment; chain: Chain | null; signer: Signer | null; busy: boolean; act: Act }) {
+function WriteForm({ d, chain, signer, busy, act, price }: { price: Price | null; d: Deployment; chain: Chain | null; signer: Signer | null; busy: boolean; act: Act }) {
   const [f, setF] = useState({ sats: '40000', strike: '', premium: '', address: '', blocks: '144', hours: '12' });
   // start from a floor a little under today's price; whatever the writer typed stays
   useEffect(() => {
     if (!price) return;
-    const { strike, premium } = nearMarket(40_000n, price);
+    const { strike, premium } = nearMarket(40_000n, price.usd);
     setF((now) => ({ ...now, strike: now.strike || String(Number(strike) / 1e7), premium: now.premium || String(Number(premium) / 1e7) }));
   }, [price]);
   const floor = /^\d+$/.test(f.sats) && Number(f.sats) > 0 && Number(f.strike) > 0 ? Number(f.strike) / (Number(f.sats) / 1e8) : null;
@@ -382,18 +468,24 @@ function WriteForm({ d, chain, signer, busy, act, price }: { price: number | nul
     <section className="card">
       <h2>Write a put</h2>
       <p>You lock the strike in USDC now and are paid the premium when someone buys.</p>
-      <p className="warning">
-        <strong>Use a new Bitcoin address that nobody else will pay, and give it to nobody.</strong> If anyone else sends it the put's size or
-        more after the sale, the buyer can take your whole strike without sending any bitcoin. You are left with only what that payer sent.
-        Check that your wallet will not hand out the same unused address again.
-      </p>
+      <div className="warning">
+        <p>
+          <strong>Use a new Bitcoin address that nobody else will pay, and give it to nobody.</strong>
+        </p>
+        <OneAddress />
+        <p>
+          If anyone else sends it the put's size or more after the sale, the buyer can take your whole strike without sending any bitcoin. You
+          are left with only what that payer sent. Check that your wallet will not hand out the same unused address again.
+        </p>
+      </div>
       <TestOnly />
       {floor && (
         <p className="floorline">
           <strong>Floor {usd(floor)} per BTC</strong>
-          <span>{price ? `BTC today ${usd(price)}` : 'reading the BTC price'}</span>
+          <span>{refPrice(price)}</span>
         </p>
       )}
+      <p className="fine">The strike and premium start from a suggestion made from the reference price. The numbers you type are what is locked.</p>
       <form onSubmit={submit} className="grid">
         {field('sats', 'Size in sats')}
         {field('strike', 'Strike in USDC', 'decimal')}

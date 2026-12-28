@@ -35,6 +35,17 @@ const CONTRACT: Record<number, string> = {
   120: 'The challenge period is still running.',
   121: 'There is nothing to withdraw.',
   122: 'The contract settings are not valid.',
+  201: 'The mandate is not valid: the delegate, the addresses, the price, the premium, the budget or the end time is out of range.',
+  202: 'This account has no mandate, so the delegate can do nothing.',
+  203: 'The account that signed is not the delegate the owner named.',
+  204: 'The delegate may only offer a put, cancel an unsold offer or collect a credit. This call is none of those.',
+  205: 'The mandate has ended.',
+  206: 'That Bitcoin address is not on the owner\'s list.',
+  207: 'The strike asks for more per bitcoin than the owner allows.',
+  208: 'The premium is under the owner\'s lowest premium.',
+  209: 'The strike is over the budget the owner left.',
+  210: 'The put ends after the last block the owner allows.',
+  211: 'The owner signed this mandate before the last offer, revoke or mandate. It is void.',
 };
 
 /** Contract error number inside a simulation failure, if there is one. */

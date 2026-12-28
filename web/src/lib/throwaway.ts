@@ -4,10 +4,24 @@ import { type Signer, accountExists, buyWithXlm, friendbot, keypairSigner, trust
 import { addr, units } from './puts.ts';
 
 const KEY = 'hardfloor-testnet-key';
+const RELAY_KEY = 'hardfloor-testnet-relay-key';
 
 export function savedAccount(): Signer | null {
   const secret = sessionStorage.getItem(KEY);
   return secret ? keypairSigner(secret) : null;
+}
+
+/** An account with test XLM only, for sending headers. It is never the signer for buying: it has no trustline and no USDC. */
+export async function relayAccount(note: (text: string) => void): Promise<Signer> {
+  let secret = sessionStorage.getItem(RELAY_KEY);
+  if (!secret) {
+    secret = Keypair.random().secret();
+    sessionStorage.setItem(RELAY_KEY, secret);
+  }
+  const signer = keypairSigner(secret);
+  note('Funding a testnet account with XLM');
+  await friendbot(signer.address);
+  return signer;
 }
 
 /** Funds it with test XLM, adds the USDC trustline and buys enough testnet USDC for a near market put. */

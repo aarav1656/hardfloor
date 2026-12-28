@@ -28,7 +28,7 @@ const sent = await invoke(
   writeArgs({
     writer: writer.address,
     sats: pay.sats,
-    ...nearMarket(pay.sats, await btcPrice()),
+    ...nearMarket(pay.sats, (await btcPrice()).usd),
     script: pay.script,
     sellBy: Math.floor(Date.now() / 1000) + 6 * 3600,
     expiryHeight: tip.height + contract.min_expiry_blocks + (which === 'drill' ? 0 : 144),

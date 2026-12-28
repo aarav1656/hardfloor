@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { DEPLOYMENT } from '../deployment.ts';
 import { type Note, STEPS, runDemo } from '../lib/demo.ts';
-import { NOT_DEPLOYED, TestOnly, TxLink, errorText } from '../ui.tsx';
+import { NOT_DEPLOYED, PriceNote, TestOnly, TxLink, errorText } from '../ui.tsx';
 
 export function TryIt() {
   const [notes, setNotes] = useState<Note[][]>([]);
@@ -36,6 +36,7 @@ export function TryIt() {
         writer's address. The USDC is testnet USDC and has no value.
       </p>
       <TestOnly />
+      <PriceNote />
       <p>
         <button onClick={run} disabled={!DEPLOYMENT || state === 'running'}>
           {state === 'running' ? 'Running' : state === 'idle' ? 'Run the whole put' : 'Run again with new accounts'}

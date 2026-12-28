@@ -51,7 +51,8 @@ export async function runDemo(d: Deployment, report: Report) {
   report(0, { text: `Writer ${writer.address}. Holder ${holder.address}. Their keys live only in this tab.` });
 
   // two puts of at most 60,000 sats at today's price, plus room for the price of the testnet USDC
-  const price = await btcPrice();
+  const quote = await btcPrice();
+  const price = quote.usd;
   const cash = cashAsset(d);
   const most = nearMarket(60_000n, price);
   const cost = (v: bigint) => String(Math.ceil(Number(v * 2n) / 1e7) + 1);
@@ -102,7 +103,7 @@ export async function runDemo(d: Deployment, report: Report) {
     const sent = await invoke(writer, puts.id, 'write', writeArgs({ writer: writer.address, sats, strike, premium, script, sellBy, expiryHeight }));
     ids.push(sent.value as bigint);
     report(4, {
-      text: `Put ${sent.value}: ${sats.toLocaleString('en-US')} sats for ${money(strike)}, a floor of ${usd(floorUsd(strike, sats))} per BTC (BTC today ${usd(price)}). Last block ${expiryHeight}.`,
+      text: `Put ${sent.value}: ${sats.toLocaleString('en-US')} sats for ${money(strike)}, a floor of ${usd(floorUsd(strike, sats))} per BTC (reference price ${usd(price)}, ${quote.source}). Last block ${expiryHeight}.`,
       tx: sent.hash,
     });
   }
