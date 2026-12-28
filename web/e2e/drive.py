@@ -21,8 +21,8 @@ def check(name):
         errors.append(f"layout: {name} scrolls sideways by {over}px at {WIDTH}")
     hidden = js(
         "[...document.querySelectorAll('main h1, main h2, main section, main figure, main li, main aside, main form')]"
-        ".filter(e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);"
-        " return !r.width || !r.height || s.visibility === 'hidden' || s.opacity === '0'; })"
+        ".filter(e => !e.closest('[hidden]') && !e.closest('details:not([open])') && !e.matches('.sr-only') && (() => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);"
+        " return !r.width || !r.height || s.visibility === 'hidden' || s.opacity === '0'; })())"
         ".map(e => e.tagName + ' ' + e.textContent.slice(0, 40))"
     )
     if hidden:
@@ -46,18 +46,18 @@ drain_events()
 cdp("Emulation.setDeviceMetricsOverride", width=WIDTH, height=900, deviceScaleFactor=1, mobile=WIDTH < 500)
 cdp("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "reduce"}])
 cdp("Page.navigate", url=URL + "/")
-wait("!!document.querySelector('.beats .sum') && /USDC/.test(document.querySelector('.beat-usdc .sum').textContent)")
+wait("/18\\.31005 USDC/.test(document.querySelector('main')?.innerText)")
 check("home")
 
 for page, ready in (
-    ("how-it-works", "!!document.querySelector('.stations')"),
-    ("why", "!!document.querySelector('.said')"),
-    ("no-oracle", "!!document.querySelector('.measured li')"),
-    ("before-you-send", "!!document.querySelector('.rules')"),
-    ("proof", "/USD/.test(document.querySelector('.receipt .big')?.textContent)"),
-    ("puts/write", "!!document.querySelector('form.grid')"),
-    ("try", "!!document.querySelector('.run li')"),
-    ("puts", "!!document.querySelector('.put')"),
+    ("how-it-works", "!!document.querySelector('main ol')"),
+    ("why", "!!document.querySelector('main blockquote')"),
+    ("no-oracle", "document.querySelectorAll('main tbody tr').length > 0"),
+    ("before-you-send", "!!document.querySelector('main dl')"),
+    ("proof", "/USD/.test(document.querySelector('[data-floor]')?.textContent)"),
+    ("puts/write", "!!document.querySelector('main form')"),
+    ("try", "!!document.querySelector('[data-run] li')"),
+    ("puts", "!!document.querySelector('main [data-put]')"),
     ("puts/headers", "/Blocks behind the public tip|deployments/.test(document.querySelector('main').innerText)"),
     ("writers", "/USDC in the account|deployment file|deployments/.test(document.querySelector('main').innerText)"),
 ):
@@ -66,12 +66,12 @@ for page, ready in (
     check(page.replace('/', '-'))
     if page == "try" and os.environ.get("E2E_RUN", "1") == "1":
         js("[...document.querySelectorAll('main button')].find(b => b.textContent === 'Run the whole put').click()")
-        wait("!!document.querySelector('.success, .failure')", 900)
-        outcome = js("document.querySelector('.success, .failure').textContent")
+        wait("!!document.querySelector('[data-tone=good], [data-tone=bad]')", 900)
+        outcome = js("document.querySelector('[data-tone=good], [data-tone=bad]').textContent")
         print(outcome)
-        if not js("!!document.querySelector('.success')"):
+        if not js("!!document.querySelector('[data-tone=good]')"):
             errors.append("try: " + outcome)
-        print(js("[...document.querySelectorAll('.run p')].map(p => p.textContent).join('\\n')"))
+        print(js("[...document.querySelectorAll('[data-run] p')].map(p => p.textContent).join('\\n')"))
         check("try-done")
 
 for e in errors:

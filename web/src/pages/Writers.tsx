@@ -26,12 +26,13 @@ type Mandate = {
 
 type Live = { owner: Uint8Array; mandate: Mandate | null; usdc: bigint | null; puts: Put[] };
 
-/** One square per byte, 32 to a row: the key as the contract holds it. */
+/** One square per byte: the key as the contract holds it. A long key takes 96 to a row, a short one 16. */
 function KeyBytes({ bytes, label }: { bytes: Uint8Array; label: string }) {
+  const cols = bytes.length > 64 ? 96 : 16;
   return (
-    <svg className="mt-4 w-full max-w-[320px] fill-brand" viewBox={`0 0 32 ${Math.ceil(bytes.length / 32)}`} role="img" aria-label={label} shapeRendering="crispEdges">
+    <svg className="mt-4 w-full max-w-[420px] fill-brand" viewBox={`0 0 ${cols} ${Math.ceil(bytes.length / cols)}`} role="img" aria-label={label} shapeRendering="crispEdges">
       {Array.from(bytes, (v, i) => (
-        <rect key={i} x={i % 32} y={Math.floor(i / 32)} width="1" height="1" fillOpacity={0.12 + (v / 255) * 0.88} />
+        <rect key={i} x={i % cols} y={Math.floor(i / cols)} width="1" height="1" fillOpacity={0.12 + (v / 255) * 0.88} />
       ))}
     </svg>
   );

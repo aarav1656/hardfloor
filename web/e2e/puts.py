@@ -14,12 +14,18 @@ WIDTH = int(os.environ.get("E2E_WIDTH", "1200"))
 def scope(put):
     if not put:
         return "document.querySelector('main')"
-    return "[...document.querySelectorAll('.put')].find(a => a.querySelector('h3').textContent.startsWith('Put %s '))" % put
+    return "document.querySelector('[data-put-ticket=\"%s\"]')" % put
+
+
+def select(put):
+    """A put's actions live in its ticket: pick the row first."""
+    js("(() => { if (!document.querySelector('[data-put-ticket=\"%s\"]')) document.querySelector('[data-select=\"%s\"]').click(); })()" % (put, put))
+    wait("!!document.querySelector('[data-put-ticket=\"%s\"]')" % put, 60)
 
 
 def done():
-    wait("!document.querySelector('.working') && !!document.querySelector('[aria-live] .success, [aria-live] .failure')", 300)
-    print("  ->", js("document.querySelector('[aria-live] .success, [aria-live] .failure').textContent"))
+    wait("!document.querySelector('[data-tone=busy]') && !!document.querySelector('[aria-live] [data-tone=good], [aria-live] [data-tone=bad]')", 300)
+    print("  ->", js("document.querySelector('[aria-live] [data-tone=good], [aria-live] [data-tone=bad]').textContent"))
 
 
 new_tab("about:blank")
@@ -32,11 +38,13 @@ for step in json.loads(os.environ["E2E_STEPS"]):
     print(action, *args)
     if action == "open":
         cdp("Page.navigate", url=args[0])
-        wait("document.querySelectorAll('.put').length > 0")
+        wait("document.querySelectorAll('[data-put]').length > 0")
     elif action == "click":
+        if args[0]:
+            select(args[0])
         find = "[...%s.querySelectorAll('button')].find(b => !b.disabled && b.textContent.startsWith(%s))" % (scope(args[0]), json.dumps(args[1]))
         wait("!!(%s)" % find, 120)
-        js("document.querySelectorAll('[aria-live] .success, [aria-live] .failure').forEach(e => e.textContent = '')")
+        js("document.querySelectorAll('[aria-live] [data-tone=good], [aria-live] [data-tone=bad]').forEach(e => e.setAttribute('data-tone', 'stale'))")
         js(find + ".click()")
         time.sleep(1)
     elif action == "done":
@@ -55,6 +63,8 @@ for step in json.loads(os.environ["E2E_STEPS"]):
     elif action == "text":
         print("  ->", js("document.querySelector(%s)?.innerText" % json.dumps(args[0])))
     elif action == "card":
+        if args[0]:
+            select(args[0])
         print("  ->", js(scope(args[0]) + ".innerText"))
     elif action == "shot":
         size = cdp("Page.getLayoutMetrics")["cssContentSize"]

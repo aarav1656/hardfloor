@@ -14,7 +14,7 @@ PAGES = {
     "/": ["40,689 sats", "18.31005 USDC"],
     "/proof": ["45,000 USD", "40,689 sats", "0.68 USDC", "18.31005 USDC"],
     "/try": ["Run the whole put"],
-    "/puts": ["Floor 45,000 USD per BTC", "40,000 sats"],
+    "/puts": ["45,000 USD", "40,000 sats"],
     "/puts/headers": ["Block the contract holds"],
     "/writers": ["1,952 bytes, sha256", "USDC in the account", "44,000 USD"],
 }
@@ -34,8 +34,8 @@ for blocked in (True, False):
             text = js("document.querySelector('main').innerText")
             missing = [f for f in figures if f not in text]
             blank = "\u00b7\u00b7\u00b7" in text
-            note = js("[...document.querySelectorAll('main .failure')].map(e => e.textContent).find(t => t.startsWith('Live read failed')) || null")
-            seen = js("(() => { const e = [...document.querySelectorAll('main .failure')].find(e => e.textContent.startsWith('Live read failed')); return !!e && e.getBoundingClientRect().height > 0 })()")
+            note = js("[...document.querySelectorAll('main [role=alert]')].map(e => e.textContent).find(t => t.startsWith('Live read failed')) || null")
+            seen = js("[...document.querySelectorAll('main [role=alert]')].some(e => e.textContent.startsWith('Live read failed') && e.getBoundingClientRect().height > 0)")
             differs = "differs from the record" in text
             want_note = blocked and page not in ("/", "/try")
             ok = not missing and not blank and not differs and seen == want_note

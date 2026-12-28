@@ -33,9 +33,9 @@ export function Why() {
   return (
     <>
       <PageHead title="Dollar bills, bitcoin income">Rent, power and wages are due in dollars. A floor fixes what your coins are worth on the day.</PageHead>
-      <ul className="mt-12">
+      <ul className="mt-4">
         {SAID.map((s) => (
-          <li key={s.url} className="grid gap-x-12 gap-y-3 border-b py-8 first:border-t md:grid-cols-[1fr_280px]">
+          <li key={s.url} className="grid gap-x-12 gap-y-3 border-b py-8 last:border-b-0 md:grid-cols-[1fr_280px]">
             <blockquote className="text-[19px] leading-8">“{s.quote}”</blockquote>
             <Out href={s.url} className="self-start text-[15px] leading-6 text-muted-foreground">
               {s.who}

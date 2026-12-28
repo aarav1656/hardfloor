@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
-import { TriangleAlert } from 'lucide-react';
+import { ChevronRight, TriangleAlert } from 'lucide-react';
 import { Notice, PageHead, Row, Ticket } from '../components/site.tsx';
 import { PutStatus, PutsTable } from '../components/PutsTable.tsx';
 import { Link } from '../router.tsx';
@@ -153,11 +153,11 @@ function Desk({ d, tab }: { d: Deployment; tab: View }) {
   const byFloor = (a: Put, b: Put) => floorUsd(b.strike, b.sats) - floorUsd(a.strike, a.sats) || Number(b.id - a.id);
   const main = shown?.filter(first).sort(byFloor);
   const earlier = shown?.filter((p) => !first(p)).sort(byFloor);
-  const current = shown?.find((p) => p.id === picked) ?? main?.find((p) => STATUS[p.status] === 'Open') ?? main?.[0] ?? null;
+  const current = shown?.find((p) => p.id === picked) ?? main?.find((p) => STATUS[p.status] === 'Open') ?? main?.[0] ?? earlier?.[0] ?? null;
   const pick = (id: bigint) => {
     setPicked(id);
-    // under 1280px the ticket sits below the table: bring it into view
-    if (!window.matchMedia('(min-width: 1280px)').matches) document.getElementById('put-ticket')?.scrollIntoView({ block: 'start' });
+    // the ticket sits below the table: bring it into view
+    document.getElementById('put-ticket')?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
   const action = (p: Put) => (
     <Button
@@ -251,12 +251,15 @@ function Desk({ d, tab }: { d: Deployment; tab: View }) {
         </div>
         {shown?.length === 0 && <p className="rounded-2xl border bg-card p-8 text-[16px] text-muted-foreground">No put has been written yet.</p>}
         {shown && shown.length > 0 && (
-          <div className="grid items-start gap-8 xl:grid-cols-[1fr_380px]">
+          <div className="grid gap-8">
             <div className="min-w-0">
               {main && main.length > 0 && <PutsTable puts={main} price={price?.usd} tip={chain?.publicTip} selected={current?.id} action={action} />}
               {earlier && earlier.length > 0 && (
-                <details className="mt-6">
-                  <summary className="flex min-h-11 cursor-pointer items-center text-[15px] text-muted-foreground hover:text-foreground">Earlier puts ({earlier.length})</summary>
+                <details className="group mt-6">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-[15px] text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+                    <ChevronRight aria-hidden="true" className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+                    Earlier puts ({earlier.length})
+                  </summary>
                   <div className="mt-3">
                     <PutsTable puts={earlier} tip={chain?.publicTip} selected={current?.id} action={action} />
                   </div>
@@ -362,8 +365,9 @@ function PutTicket({ p, d, chain, signer, busy, act, price, now, relayHeaders, g
     (status === 'Sold' && chain && chain.publicTip >= p.expiry_height + p.conf && !p.reclaim_at) ||
     (status === 'Sold' && p.reclaim_at > 0n);
   return (
-    <Ticket id="put-ticket" data-put-ticket={String(p.id)} className="xl:sticky xl:top-24" title={`${usd(floorUsd(p.strike, p.sats))} floor`} aside={<PutStatus put={p} />}>
-      <div className="grid gap-5">
+    <Ticket id="put-ticket" data-put-ticket={String(p.id)} className="scroll-mt-24" title={`${usd(floorUsd(p.strike, p.sats))} floor`} aside={<PutStatus put={p} />}>
+      <div className="grid gap-x-12 gap-y-5 lg:grid-cols-2">
+       <div className="grid content-start gap-5">
         <p className="-mt-1 text-[13px] text-muted-foreground">
           Put {String(p.id)}. {refPrice(price)}
         </p>
@@ -387,6 +391,8 @@ function PutTicket({ p, d, chain, signer, busy, act, price, now, relayHeaders, g
             </p>
           </Notice>
         )}
+       </div>
+       <div className="grid content-start gap-5">
         {hasActions && (
           <div className="grid gap-3">
             {status === 'Open' && me === p.writer && (
@@ -458,6 +464,7 @@ function PutTicket({ p, d, chain, signer, busy, act, price, now, relayHeaders, g
             </Button>
           </form>
         )}
+       </div>
       </div>
     </Ticket>
   );
