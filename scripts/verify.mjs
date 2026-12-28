@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { flip, headerAt, hashAt, proofOf } from "./btc.mjs";
+import { p2wpkhAddress } from "./btc-address.mjs";
 
 const HORIZON = "https://horizon-testnet.stellar.org";
 const root = new URL("..", import.meta.url);
@@ -109,6 +110,40 @@ async function main() {
   check(put.bought_height < paid.height && paid.height <= put.expiry_height, "paid after purchase, before expiry");
   check(view(record.puts.id, "put", "--id", String(put_left_sold)).status === 1, "put B (wrong amount) is still sold");
   check(view(record.drill_puts.id, "put", "--id", String(drill_put_reclaimed)).status === 3, "the drill put is reclaimed");
+
+  console.log("\nput on sale");
+  const { price, put_on_sale: sale } = record.demo;
+  if (!price || !sale) {
+    check(false, "the record has a BTC price and a put on sale");
+    return;
+  }
+  const offered = view(record.puts.id, "put", "--id", String(sale.id));
+  check(offered.status === 0 || offered.status === 1, "the put near the market is on sale or bought",
+    `put ${sale.id} is ${["on sale", "bought"][offered.status] ?? `status ${offered.status}`}`);
+  check(
+    offered.writer === record.accounts.writer && offered.btc_script === sale.btc_script &&
+      String(offered.sats) === String(sale.sats) && String(offered.strike) === sale.strike &&
+      String(offered.premium) === sale.premium && offered.expiry_height === sale.expiry_height,
+    "its terms are as recorded",
+    `${sale.sats} sats, strike ${sale.strike}, premium ${sale.premium}, expiry block ${sale.expiry_height}`,
+  );
+  check(p2wpkhAddress(sale.btc_script) === sale.btc_address, "its Bitcoin address matches the script", sale.btc_address);
+
+  console.log("\nfloor of every demo put against the recorded BTC price");
+  const [first, second] = price.sources.map((s) => s.usd);
+  check(price.sources.length === 2 && Math.abs(first - second) / first < 0.01, "two price sources agree",
+    `${first} and ${second} USD at ${price.at}, block ${price.block_height}`);
+  for (const [label, contract, id] of [
+    ["put A", record.puts.id, put_exercised],
+    ["put B", record.puts.id, put_left_sold],
+    ["drill put", record.drill_puts.id, drill_put_reclaimed],
+    ["put on sale", record.puts.id, sale.id],
+  ]) {
+    const p = view(contract, "put", "--id", String(id));
+    const floor = Number(p.strike) / 1e7 / (Number(p.sats) / 1e8);
+    check(floor < price.btc_usd && floor > price.btc_usd / 2, `${label} floor is below the price and above half of it`,
+      `floor ${floor.toFixed(0)} USD per BTC, BTC ${price.btc_usd} USD`);
+  }
 
   const config = view(record.puts.id, "config");
   check(config.cash === record.cash.sac && config.headers === headers, "puts uses testnet USDC and this header chain");
