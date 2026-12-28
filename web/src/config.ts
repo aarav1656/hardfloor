@@ -38,6 +38,15 @@ export type Snapshot = {
   };
 };
 
+/** deployments/own-payment.json, written by ops/own-payment.mjs */
+export type OwnPayment = {
+  put: number;
+  sats: number;
+  strike: string;
+  floor_usd: number;
+  settled?: { at: string; txid: string; height: number; value: number; payout_tx: string };
+};
+
 export type Deployment = {
   headers: { id: string; wasm_hash: string; checkpoint: { height: number; hash: string } };
   puts: {

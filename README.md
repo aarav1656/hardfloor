@@ -193,7 +193,7 @@ Property tests cover the money rules of `puts` and of the writer account. `ops/m
 ## Test USDC, real bitcoin headers
 
 - The Bitcoin headers and the Bitcoin payment in the demo are real mainnet data. **The payment is a stranger's transaction, not the holder's.** The demo picks a payment that already exists, so you can run it without BTC.
-- No holder has yet sent their own BTC through Hardfloor.
+- One put has been settled with bitcoin from the team's own wallet, not a customer's: [deployments/own-payment.json](deployments/own-payment.json).
 - The USDC is Circle's testnet USDC. Hardfloor runs on testnet.
 - The drill contract is the same code with a 1-block expiry and a 60-second challenge, so a reclaim can be shown in minutes.
 - The review in `review/` is our own work, not a third-party audit.

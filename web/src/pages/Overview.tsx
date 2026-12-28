@@ -1,5 +1,8 @@
+import { useEffect, useState } from 'react';
+import { DEPLOYMENT, OWN_PAYMENT } from '../deployment.ts';
+import { type Put, STATUS, getPut, money } from '../lib/puts.ts';
 import { MEASUREMENTS } from '../measurements.ts';
-import { OneAddress, PriceNote, ProofWindow, TestOnly, TxLink } from '../ui.tsx';
+import { OneAddress, PriceNote, ProofWindow, Source, TestOnly, TxLink, errorText } from '../ui.tsx';
 import { Showcase } from './Showcase.tsx';
 
 const INSTRUCTION_LIMIT = 400_000_000;
@@ -71,6 +74,40 @@ function Need() {
   );
 }
 
+/** Shown only once ops/own-payment.mjs has recorded the settlement. */
+function OwnBitcoin() {
+  const own = OWN_PAYMENT;
+  const [live, setLive] = useState<Put | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (DEPLOYMENT && own?.settled) getPut(DEPLOYMENT.puts.id, BigInt(own.put)).then(setLive, (err) => setError(errorText(err)));
+  }, [own]);
+  if (!own?.settled) return null;
+  const changed = live && (STATUS[live.status] !== 'Exercised' || live.strike !== BigInt(own.strike) || live.sats !== BigInt(own.sats));
+  return (
+    <section aria-labelledby="own" className="card">
+      <h2 id="own">Settled with the team's own bitcoin</h2>
+      <p>This payment came from the team's own wallet. It is not a customer's.</p>
+      <Source at={own.settled.at.slice(0, 16).replace('T', ' ') + ' UTC'} live={!!live} error={error} changed={changed ? [`put ${own.put}`] : []} />
+      <dl className="facts">
+        <dt>Floor</dt>
+        <dd>{own.floor_usd.toLocaleString('en-US')} USD per BTC</dd>
+        <dt>Bitcoin paid</dt>
+        <dd>
+          {own.settled.value.toLocaleString('en-US')} sats in block {own.settled.height.toLocaleString('en-US')}{' '}
+          <a href={`https://mempool.space/tx/${own.settled.txid}`} target="_blank" rel="noreferrer">
+            {own.settled.txid}
+          </a>
+        </dd>
+        <dt>Paid to the holder</dt>
+        <dd>
+          {money(BigInt(own.strike))} <TxLink hash={own.settled.payout_tx} />
+        </dd>
+      </dl>
+    </section>
+  );
+}
+
 function Measured() {
   const m = MEASUREMENTS;
   if (!m) return null;
@@ -123,6 +160,7 @@ export function Overview() {
 
       <Showcase />
       <PriceNote />
+      <OwnBitcoin />
 
       <ol className="steps">
         <li>
