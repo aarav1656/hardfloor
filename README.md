@@ -23,12 +23,12 @@ The Bitcoin payment is a stranger's real mainnet transaction, not the holder's. 
 
 The premium is twice the Black-Scholes value of the put for a 7 day term, at the 30 day realized volatility (90%) and zero rate, rounded up to 0.01 USDC. The floor is 92% of spot rounded down to 500 USD. The writer chooses these numbers; the contract reads no price. All of them are in [deployments/testnet.json](deployments/testnet.json).
 
-## Who it is for
+## Holders and writers
 
 - **The holder:** a small miner or a freelancer paid in BTC who wants a known dollar floor without an exchange account.
 - **The writer:** someone with idle USDC who is paid a premium while waiting to buy BTC at the strike.
 
-## How it works
+## The payment, then the payout
 
 1. **The writer locks USDC.** They name an amount of BTC, a strike, a premium, an expiry block and their own Bitcoin address.
 2. **The holder pays the premium.** It goes straight to the writer.
@@ -40,7 +40,7 @@ If no payment arrives, the writer gets the USDC back after a challenge period th
 
 The `headers` contract follows Bitcoin mainnet. It checks proof of work, difficulty changes and median time, and it follows the chain with the most work. Anyone can relay headers. Neither contract has an admin key or an upgrade path.
 
-## Live on Stellar testnet
+## Contracts on testnet
 
 | Contract | Address |
 |---|---|
@@ -58,25 +58,25 @@ The `headers` contract follows Bitcoin mainnet. It checks proof of work, difficu
 
 The same run shows the refusals: a forged header, a wrong amount, a replayed payment and an early reclaim. All steps are in [deployments/testnet.json](deployments/testnet.json).
 
-## How to run
+## Run a put locally
 
 You need Rust through rustup, Stellar CLI 30, Node 22 or newer, `jq`, `curl` and GNU `timeout`.
 
 **Run the whole thing on testnet with fresh accounts. You need no BTC:**
 
 ```sh
-scripts/demo.sh
+ops/demo.sh
 ```
 
 **Check the recorded deployment, without keys:**
 
 ```sh
-stellar contract build && node scripts/verify.mjs
+stellar contract build && node ops/verify.mjs
 ```
 
 It checks every transaction, compares the deployed code with your local build, compares the contract's blocks with two public Bitcoin APIs, and checks each demo put's floor against the recorded BTC price. It exits 1 on any mismatch.
 
-`scripts/demo.sh --replay` plays the story again on the contracts above. It waits for 7 new mainnet blocks, about 70 minutes.
+`ops/demo.sh --replay` plays the story again on the contracts above. It waits for 7 new mainnet blocks, about 70 minutes.
 
 **Run the tests:** `cargo test`
 
@@ -86,12 +86,12 @@ It checks every transaction, compares the deployed code with your local build, c
 
 - A payment mined after the expiry block is lost to the holder. The app shows the last safe block and hides the address when too little time remains.
 - The writer must give an address that nobody else pays. A stranger's payment of the right size would also trigger the payout.
-- [contracts/INTERFACE.md](contracts/INTERFACE.md) lists the address types and the payments that can be proved.
+- [contracts/SURFACE.md](contracts/SURFACE.md) lists the address types and the payments that can be proved.
 
-## What is real and what is a test asset
+## Test USDC, real bitcoin headers
 
 - The Bitcoin headers and the Bitcoin payment in the demo are real mainnet data. **The payment is a stranger's transaction, not the holder's.** The demo picks a payment that already exists, so you can run it without BTC.
 - No holder has yet sent their own BTC through Hardfloor.
 - The USDC is Circle's testnet USDC. Hardfloor runs on testnet.
 - The drill contract is the same code with a 1-block expiry and a 60-second challenge, so a reclaim can be shown in minutes.
-- The review in `audit/` is our own work, not a third-party audit.
+- The review in `review/` is our own work, not a third-party audit.

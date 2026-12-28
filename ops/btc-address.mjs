@@ -2,7 +2,7 @@
 // A new Bitcoin P2WPKH address whose key we keep. The key goes to a new file
 // with mode 600 and is never printed. Never send bitcoin to it from a demo.
 //
-//   node scripts/btc-address.mjs .stellar/<dir>/btc.key
+//   node ops/btc-address.mjs .stellar/<dir>/btc.key
 import assert from "node:assert";
 import { createECDH, createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";

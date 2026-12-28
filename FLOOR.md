@@ -27,7 +27,7 @@ Constructor: cash (USDC SAC), headers contract, min_conf (6), max_tip_age_secs, 
 - `start_reclaim(id)` anyone, when the best chain is at or above expiry_height + min_conf. Starts a wall-clock challenge of 24 h (constructor parameter), because a writer could otherwise relay the headers and reclaim in the next transaction, before the holder can prove. `reclaim(id)` after it. exercise stays valid until reclaim succeeds.
 - Payouts use pull credits where a broken USDC trustline could otherwise block the other side.
 
-Changes after the audit (audit/FINDINGS.md), and contracts/INTERFACE.md is exact: a larger open total needs 6 more confirmations per cap step; scripts and outpoints are unique per writer, so a stranger cannot burn a writer's address; a payment still counts when the block at the purchase height was replaced; proofs carry the coinbase branch and height. A writer must give an address nobody else pays: a stranger's payment to it also triggers the payout (F-01).
+Changes after the audit (review/FINDINGS.md), and contracts/SURFACE.md is exact: a larger open total needs 6 more confirmations per cap step; scripts and outpoints are unique per writer, so a stranger cannot burn a writer's address; a payment still counts when the block at the purchase height was replaced; proofs carry the coinbase branch and height. A writer must give an address nobody else pays: a stranger's payment to it also triggers the payout (F-01).
 
 Invariants to property test: USDC held equals unsold and open strikes plus credits; a put pays out once; no outpoint pays twice; nobody but the holder receives a strike; the writer cannot reclaim while a valid proof is still possible inside the challenge.
 

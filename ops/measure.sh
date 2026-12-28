@@ -22,23 +22,23 @@ TMP=$(mktemp -d)
 LOG="$TMP/log"
 trap 'rm -rf "$TMP"' EXIT
 
-die() { echo "FAIL: $*" >&2; [ -s "$LOG" ] && tail -20 "$LOG" >&2; exit 1; }
+bail() { echo "hardfloor: $*" >&2; [ -s "$LOG" ] && tail -20 "$LOG" >&2; exit 1; }
 S() { timeout 120 stellar --config-dir "$CFG" "$@"; }
 addr() { S keys address "$1" 2>/dev/null; }
 data() { jq -cr "$1" "$FIX"; }
-last_hash() { grep -oE 'Signing transaction: [0-9a-f]{64}' "$LOG" | tail -1 | awk '{print $NF}'; }
+txhash() { grep -oE 'Signing transaction: [0-9a-f]{64}' "$LOG" | tail -1 | awk '{print $NF}'; }
 send() { # source, contract, fn args... ; sets RESULT and HASH
   local src=$1 id=$2
   shift 2
   RESULT=$(S contract invoke --id "$id" --source "$src" --network $NET --send=yes -- "$@" 2>"$LOG" | tr -d '"') ||
-    die "invoke $1"
-  HASH=$(last_hash)
-  [ -n "$HASH" ] || die "no hash for $1"
+    bail "invoke $1"
+  HASH=$(txhash)
+  [ -n "$HASH" ] || bail "no hash for $1"
 }
 measure() { # name ; records the resources and fee of $HASH
-  curl -sf -m 30 --retry 5 --retry-delay 2 -o "$TMP/tx.json" "$HORIZON/transactions/$HASH" || die "horizon $1"
+  curl -sf -m 30 --retry 5 --retry-delay 2 -o "$TMP/tx.json" "$HORIZON/transactions/$HASH" || bail "horizon $1"
   jq -r .envelope_xdr "$TMP/tx.json" | S xdr decode --type TransactionEnvelope --input single-base64 >"$TMP/env.json" 2>"$LOG" ||
-    die "decode $1"
+    bail "decode $1"
   jq --arg n "$1" --arg h "$HASH" --slurpfile e "$TMP/env.json" --slurpfile t "$TMP/tx.json" '
     ($e[0].tx.tx.ext.v1) as $d |
     .[$n] = {hash: $h, successful: $t[0].successful,
@@ -47,29 +47,29 @@ measure() { # name ; records the resources and fee of $HASH
       entries_read_only: ($d.resources.footprint.read_only | length),
       entries_read_write: ($d.resources.footprint.read_write | length),
       resource_fee_stroops: ($d.resource_fee | tonumber),
-      fee_charged_stroops: ($t[0].fee_charged | tonumber)}' "$OUT" >"$TMP/out" || die "record $1"
+      fee_charged_stroops: ($t[0].fee_charged | tonumber)}' "$OUT" >"$TMP/out" || bail "record $1"
   cp "$TMP/out" "$OUT"
   jq -r --arg n "$1" '.[$n] | "  \($n)  instructions \(.instructions)  fee \(.fee_charged_stroops) stroops  \(.hash)"' --arg n "$1" "$OUT"
 }
 
-timeout 900 stellar contract build >"$LOG" 2>&1 || die "build"
+timeout 900 stellar contract build >"$LOG" 2>&1 || bail "build"
 for n in deployer writer holder; do
-  S keys generate $n --network $NET --fund >"$LOG" 2>&1 || die "friendbot $n"
+  S keys generate $n --network $NET --fund >"$LOG" 2>&1 || bail "friendbot $n"
 done
-CASH=$(S contract id asset --asset "$USDC" --network $NET 2>"$LOG") || die "asset id"
+CASH=$(S contract id asset --asset "$USDC" --network $NET 2>"$LOG") || bail "asset id"
 for n in writer holder; do
-  S tx new change-trust --line "$USDC" --source $n --network $NET >"$LOG" 2>&1 || die "trustline $n"
+  S tx new change-trust --line "$USDC" --source $n --network $NET >"$LOG" 2>&1 || bail "trustline $n"
   S tx new path-payment-strict-receive --source $n --network $NET --send-asset native --send-max $((200 * U)) \
-    --destination "$(addr $n)" --dest-asset "$USDC" --dest-amount $((5 * U)) >"$LOG" 2>&1 || die "buy USDC $n"
+    --destination "$(addr $n)" --dest-asset "$USDC" --dest-amount $((5 * U)) >"$LOG" 2>&1 || bail "buy USDC $n"
 done
 
 HEADERS=$(S contract deploy --wasm target/wasm32v1-none/release/headers.wasm --source deployer --network $NET -- \
   --checkpoint "$(data .checkpoint.header)" --height "$(data .checkpoint.height)" \
-  --epoch_start "$(data .checkpoint.epochStart)" --prev_times "$(data .checkpoint.prevTimes)" 2>"$LOG") || die "deploy headers"
+  --epoch_start "$(data .checkpoint.epochStart)" --prev_times "$(data .checkpoint.prevTimes)" 2>"$LOG") || bail "deploy headers"
 # the fixture blocks are old, so this instance accepts an old tip
 PUTS=$(S contract deploy --wasm target/wasm32v1-none/release/puts.wasm --source deployer --network $NET -- \
   --cash "$CASH" --headers "$HEADERS" --min_conf 6 --max_tip_age_secs 4000000000 --min_expiry_blocks 1 \
-  --max_open_strike $((100 * U)) --challenge_secs 86400 2>"$LOG") || die "deploy puts"
+  --max_open_strike $((100 * U)) --challenge_secs 86400 2>"$LOG") || bail "deploy puts"
 jq -n --arg h "$HEADERS" --arg p "$PUTS" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
   '{measured_at: $at, headers: $h, puts: $p}' >"$OUT"
 

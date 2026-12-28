@@ -1,4 +1,4 @@
-/** Calls to the two contracts, as written in contracts/INTERFACE.md. Hashes are in header byte order. */
+/** Calls to the two contracts, as written in contracts/SURFACE.md. Hashes are in header byte order. */
 import { Address, Asset, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 import type { Deployment } from '../config.ts';
 import { type Signer, invoke, view } from './chain.ts';

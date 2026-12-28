@@ -1,5 +1,5 @@
 // Writes contracts/headers/fixtures/mainnet.json, the real Bitcoin data the tests
-// run on. Each value is read from two public APIs and compared (scripts/btc.mjs).
+// run on. Each value is read from two public APIs and compared (ops/btc.mjs).
 import { mkdirSync, writeFileSync } from "node:fs";
 import { both, checkpointAt, hashAt, headerAt, headersFrom, headerTime, proofOf } from "./btc.mjs";
 

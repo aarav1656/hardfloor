@@ -2,8 +2,8 @@
 // checkpoint, the headers after it, two real payments in one later block, the
 // BTC price and the put terms. Read from two public APIs and compared.
 //
-//   node scripts/demo-data.mjs            checkpoint a few blocks behind the tip
-//   node scripts/demo-data.mjs HEIGHT     the deployed header chain ends at HEIGHT
+//   node ops/demo-data.mjs            checkpoint a few blocks behind the tip
+//   node ops/demo-data.mjs HEIGHT     the deployed header chain ends at HEIGHT
 //
 // Exit 3 when too few blocks have been mined after HEIGHT.
 import { both, checkpointAt, hashAt, headersFrom, proofOf, tipHeight } from "./btc.mjs";

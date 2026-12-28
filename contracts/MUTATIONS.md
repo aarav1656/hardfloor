@@ -1,6 +1,6 @@
 # Mutation checks
 
-`scripts/mutate.sh` breaks one money guard at a time in a scratch copy, runs that contract's tests, then runs the untouched copy. It exits 1 if any mutation survives. Output of the run that produced this file:
+`ops/mutate.sh` breaks one money guard at a time in a scratch copy, runs that contract's tests, then runs the untouched copy. It exits 1 if any mutation survives. Output of the run that produced this file:
 
 ```text
 RED    M1 headers: proof of work

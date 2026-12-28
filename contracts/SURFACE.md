@@ -4,7 +4,7 @@ Source of truth for the web and script lanes. Soroban, soroban-sdk =30.0.0, test
 
 **Byte order:** every 32-byte Bitcoin hash here (block hash, txid, merkle branch node) is in internal order, the order inside the header. Explorers print the reverse. Reverse the bytes of an explorer hex before passing it in.
 
-## Where this differs from SPEC.md, and why
+## Where this differs from FLOOR.md, and why
 
 1. `verify` and `exercise` take two more arguments, `coinbase` and `coinbase_branch`. A block header does not state its Merkle depth, so the depth has to be proven. The contract proves the coinbase at position 0 and requires the payment branch to have the same length. A 64-byte `tx` or `coinbase` is also rejected.
 2. `verify` and `exercise` take `height: u32` in place of `block_hash`. The contract keeps the best chain by height, so no per-hash index is written for every header.
@@ -139,7 +139,7 @@ A proof that `headers` refuses fails `exercise` with the `headers` code (1 to 15
 Events (topic is the name, then the put id; data is a map):
 `written{writer, strike, sats}`, `cancelled{}`, `bought{holder, height}`, `exercised{holder, txid, vout, height}`, `reclaim_started{reclaim_at}`, `reclaimed{writer}`. Credits: topic `["credited", who]` data `{amount}`, topic `["withdrawn", who]` data `{amount}`.
 
-## Measured costs (testnet, `scripts/measure.sh`, 2026-12-27T20:48:27Z)
+## Measured costs (testnet, `ops/measure.sh`, 2026-12-27T20:48:27Z)
 
 The limit is 400,000,000 instructions per transaction. Headers are real mainnet headers; the batch of 24 crosses a retarget.
 

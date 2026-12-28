@@ -3,7 +3,7 @@
 // mainnet. No keys. Needs node 22, stellar CLI 30 and a local contract build.
 // Exit 1 on any mismatch.
 //
-//   node scripts/verify.mjs [deployments/testnet.json]
+//   node ops/verify.mjs [deployments/testnet.json]
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -40,7 +40,7 @@ const view = (id, ...args) =>
 async function main() {
   // demo.sh writes the last section only after every step has passed
   if (!record.demo) {
-    check(false, `${path} is incomplete: scripts/demo.sh is still running or stopped before the end`);
+    check(false, `${path} is incomplete: ops/demo.sh is still running or stopped before the end`);
     return;
   }
   console.log("transactions (Horizon testnet)");
@@ -53,7 +53,7 @@ async function main() {
   }
 
   const measured = JSON.parse(readFileSync(new URL("deployments/measurements.json", root)));
-  console.log("\nmeasured resources (scripts/measure.sh)");
+  console.log("\nmeasured resources (ops/measure.sh)");
   for (const [name, m] of Object.entries(measured)) {
     if (!m.hash) continue;
     const res = await fetch(`${HORIZON}/transactions/${m.hash}`, { signal: AbortSignal.timeout(30_000) });
@@ -158,6 +158,6 @@ async function main() {
 main()
   .catch((e) => check(false, "verification could not finish", e.message))
   .finally(() => {
-    console.log(failed ? `\n${failed} check(s) failed` : "\nall checks passed");
+    console.log(failed ? `\n${failed} check(s) failed` : "\nevery floor check holds");
     process.exit(failed ? 1 : 0);
   });

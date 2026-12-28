@@ -30,7 +30,7 @@ export function keypairSigner(secret: string): Signer {
   };
 }
 
-function simulation(source: Account, op: xdr.Operation) {
+function previewTx(source: Account, op: xdr.Operation) {
   const tx = new TransactionBuilder(source, { fee: '1000000', networkPassphrase: PASSPHRASE }).addOperation(op).setTimeout(120).build();
   return { tx, run: server.simulateTransaction(tx) };
 }
@@ -38,13 +38,13 @@ function simulation(source: Account, op: xdr.Operation) {
 /** Read-only call, or a dry run that must succeed or be refused without moving anything. */
 export async function view<T>(contract: string, fn: string, args: xdr.ScVal[] = [], source?: string): Promise<T> {
   const account = new Account(source ?? Keypair.random().publicKey(), '0');
-  const sim = await simulation(account, new Contract(contract).call(fn, ...args)).run;
+  const sim = await previewTx(account, new Contract(contract).call(fn, ...args)).run;
   if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
   return (sim.result ? scValToNative(sim.result.retval) : null) as T;
 }
 
 /** Polls until final. A pending transaction is never reported as success. */
-async function settle(hash: string): Promise<unknown> {
+async function awaitLedger(hash: string): Promise<unknown> {
   const deadline = Date.now() + 90_000;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 1500));
@@ -56,7 +56,7 @@ async function settle(hash: string): Promise<unknown> {
   throw new Error(`No final result after 90 seconds. Check transaction ${hash} before retrying.`);
 }
 
-async function submit(signer: Signer, op: xdr.Operation, soroban: boolean): Promise<Sent> {
+async function sendSigned(signer: Signer, op: xdr.Operation, soroban: boolean): Promise<Sent> {
   try {
     const account = await server.getAccount(signer.address);
     let tx = new TransactionBuilder(account, { fee: '1000000', networkPassphrase: PASSPHRASE }).addOperation(op).setTimeout(120).build();
@@ -71,18 +71,18 @@ async function submit(signer: Signer, op: xdr.Operation, soroban: boolean): Prom
     const sent = await server.sendTransaction(signed);
     if (sent.status === 'ERROR') throw new Error(`The network refused the transaction (${sent.errorResult?.result.type ?? 'unknown'}).`);
     if (sent.status === 'TRY_AGAIN_LATER') throw new Error('The network is busy and nothing was sent. Try again.');
-    return { hash, value: await settle(hash) };
+    return { hash, value: await awaitLedger(hash) };
   } catch (err) {
     throw new Error(explain(err));
   }
 }
 
 export const invoke = (signer: Signer, contract: string, fn: string, args: xdr.ScVal[]) =>
-  submit(signer, Operation.invokeContractFunction({ contract, function: fn, args }), true);
+  sendSigned(signer, Operation.invokeContractFunction({ contract, function: fn, args }), true);
 
 /** Deploys an instance of an already uploaded wasm and returns its contract id. */
 export async function deploy(signer: Signer, wasmHash: string, constructorArgs: xdr.ScVal[]) {
-  const sent = await submit(
+  const sent = await sendSigned(
     signer,
     Operation.createCustomContract({
       address: new Address(signer.address),
@@ -108,11 +108,11 @@ export async function friendbot(address: string) {
   if (await accountExists(address)) return;
   const res = await fetch(`${FRIENDBOT}?addr=${address}`, { signal: AbortSignal.timeout(45_000) });
   const body = await res.json().catch(() => null);
-  if (res.ok && body?.hash) await settle(body.hash);
+  if (res.ok && body?.hash) await awaitLedger(body.hash);
   else if (!(await accountExists(address))) throw new Error('Friendbot (the testnet faucet) refused. Wait a minute and try again.');
 }
 
-export const trust = (signer: Signer, asset: Asset) => submit(signer, Operation.changeTrust({ asset }), false);
+export const trust = (signer: Signer, asset: Asset) => sendSigned(signer, Operation.changeTrust({ asset }), false);
 
 /** Buys `amount` of the cash asset with XLM on the testnet DEX. */
 export async function buyWithXlm(signer: Signer, asset: Asset, amount: string) {
@@ -129,7 +129,7 @@ export async function buyWithXlm(signer: Signer, asset: Asset, amount: string) {
   const path = (best.path as { asset_type: string; asset_code: string; asset_issuer: string }[]).map((p) =>
     p.asset_type === 'native' ? Asset.native() : new Asset(p.asset_code, p.asset_issuer),
   );
-  return submit(
+  return sendSigned(
     signer,
     Operation.pathPaymentStrictReceive({
       sendAsset: Asset.native(),

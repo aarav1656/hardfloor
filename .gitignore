@@ -1,3 +1,4 @@
+# rust output, node modules, local chain config
 target/
 node_modules/
 dist/

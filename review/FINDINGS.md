@@ -1,6 +1,6 @@
 # Hardfloor: adversarial audit
 
-Scope: `contracts/headers` and `contracts/puts` at commit 17f27ca. sha256: puts/src/lib.rs f292376c, headers/src/lib.rs a233f28f, headers/src/btc.rs 46a22fa1. Everything outside `audit/` was read only. The web app and scripts were read where a finding touches them, not audited.
+Scope: `contracts/headers` and `contracts/puts` at commit 17f27ca. sha256: puts/src/lib.rs f292376c, headers/src/lib.rs a233f28f, headers/src/btc.rs 46a22fa1. Everything outside `review/` was read only. The web app and scripts were read where a finding touches them, not audited.
 
 | id | severity | state |
 |---|---|---|
@@ -16,7 +16,7 @@ No Critical. No path was found that takes locked USDC with a forged header, a fo
 How to run:
 
 ```
-cd audit/poc && ./sync.sh wasm
+cd review/poc && ./sync.sh wasm
 cargo test findings::  # each test states the safe property, red = open
 cargo test f06         # the same, on real headers
 cargo test sound::     # attacks that failed, must be green
@@ -28,7 +28,7 @@ cargo test mined::     # a mined fork across a retarget, must be green
 
 Commit 56bd8ba fixed F-02 to F-05, after this audit of 17f27ca. The finding texts below describe the code before that commit.
 
-`fixes.patch` holds the audit's own fixes for F-02 to F-05 and the matching changes to the builder's tests. With it those findings turn green, the attacks below still fail, and all 24 builder tests pass. It changes the `Put` struct, `script_used` and the bytecode, so INTERFACE.md, the web app and the deployment have to follow.
+`fixes.patch` holds the audit's own fixes for F-02 to F-05 and the matching changes to the builder's tests. With it those findings turn green, the attacks below still fail, and all 24 builder tests pass. It changes the `Put` struct, `script_used` and the bytecode, so SURFACE.md, the web app and the deployment have to follow.
 
 ## Findings
 
@@ -70,9 +70,9 @@ Commit 56bd8ba fixed F-02 to F-05, after this audit of 17f27ca. The finding text
 
 ### F-06 Low: a sold put stops being provable
 - Where: headers/src/lib.rs:443.
-- Steps: a payment is mined two blocks after the purchase, nobody starts a reclaim, and the chain moves on by more than 8,192 blocks. The put is still Sold, but `exercise` fails with UnknownHeight. INTERFACE.md says it works until `reclaim` succeeds.
+- Steps: a payment is mined two blocks after the purchase, nobody starts a reclaim, and the chain moves on by more than 8,192 blocks. The put is still Sold, but `exercise` fails with UnknownHeight. SURFACE.md says it works until `reclaim` succeeds.
 - Run on 8,700 real headers and a real payment: `f06_a_sold_put_must_stay_provable_until_reclaim`.
-- The holder has at least 3,872 blocks after expiry, about 27 days. Fix: state that limit in INTERFACE.md and in the app. No code change is needed.
+- The holder has at least 3,872 blocks after expiry, about 27 days. Fix: state that limit in SURFACE.md and in the app. No code change is needed.
 
 ## Attacks that failed
 

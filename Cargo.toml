@@ -5,6 +5,7 @@ members = ["contracts/headers", "contracts/puts"]
 [workspace.dependencies]
 soroban-sdk = "=30.0.0"
 
+# smallest wasm these contracts ship
 [profile.release]
 opt-level = "z"
 overflow-checks = true

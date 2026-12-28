@@ -18,7 +18,7 @@ export type Deployment = {
     challenge_secs: number;
   };
   cash: { sac: string; asset: string; decimals: number };
-  /** the recorded run scripts/demo.sh leaves behind */
+  /** the recorded run ops/demo.sh leaves behind */
   demo?: {
     payments: { txid: string; height: number; value: number }[];
     put_exercised: number;

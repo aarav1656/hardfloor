@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Hardfloor on Stellar testnet, end to end, from fresh friendbot accounts.
 #
-#   scripts/demo.sh            deploy and play; the record goes to .stellar/demo.json
-#   scripts/demo.sh --record   the same, recorded in deployments/testnet.json
-#   scripts/demo.sh --replay   play again on the contracts in deployments/testnet.json
+#   ops/demo.sh            deploy and play; the record goes to .stellar/demo.json
+#   ops/demo.sh --record   the same, recorded in deployments/testnet.json
+#   ops/demo.sh --replay   play again on the contracts in deployments/testnet.json
 #                              without deploying, and record it there. It waits for
 #                              7 new mainnet blocks, about 70 minutes.
 #
@@ -48,18 +48,18 @@ LOG="$TMP/log"
 DATA="$TMP/data.json"
 trap 'rm -rf "$TMP"' EXIT
 
-die() { echo "FAIL: $*" >&2; [ -s "$LOG" ] && tail -20 "$LOG" >&2; exit 1; }
+bail() { echo "hardfloor: $*" >&2; [ -s "$LOG" ] && tail -20 "$LOG" >&2; exit 1; }
 S() { timeout 120 stellar --config-dir "$CFG" "$@"; }
 addr() { S keys address "$1" 2>/dev/null; }
 data() { jq -cr "$1" "$DATA"; }
-last_hash() { grep -oE 'Signing transaction: [0-9a-f]{64}' "$LOG" | tail -1 | awk '{print $NF}'; }
-eq() { [ "$1" = "$2" ] || die "$3: got $1, want $2"; }
+txhash() { grep -oE 'Signing transaction: [0-9a-f]{64}' "$LOG" | tail -1 | awk '{print $NF}'; }
+same() { [ "$1" = "$2" ] || bail "$3: got $1, want $2"; }
 
 record() { # jq filter and its arguments
-  jq "$@" "$OUT" >"$TMP/out" && cp "$TMP/out" "$OUT" || die "record"
+  jq "$@" "$OUT" >"$TMP/out" && cp "$TMP/out" "$OUT" || bail "record"
 }
 step() { # label, hash
-  [ -n "$2" ] || die "no transaction hash for: $1"
+  [ -n "$2" ] || bail "no transaction hash for: $1"
   record --arg s "$1" --arg h "$2" '.steps += [{step: $s, hash: $h}]'
   printf '  %-52s %s\n' "$1" "$2"
 }
@@ -67,43 +67,43 @@ send() { # label, source, contract, fn args... ; sets RESULT
   local label=$1 src=$2 id=$3
   shift 3
   RESULT=$(S contract invoke --id "$id" --source "$src" --network $NET --send=yes -- "$@" 2>"$LOG" | tr -d '"') ||
-    die "$label"
-  step "$label" "$(last_hash)"
+    bail "$label"
+  step "$label" "$(txhash)"
 }
-refused() { # label, contract error code, source, contract, fn args...
+blocked() { # label, contract error code, source, contract, fn args...
   local label=$1 code=$2 src=$3 id=$4
   shift 4
   if S contract invoke --id "$id" --source "$src" --network $NET -- "$@" >"$LOG" 2>&1; then
-    die "$label: expected a refusal"
+    bail "$label: expected a refusal"
   fi
-  grep -q "Error(Contract, #$code)" "$LOG" || die "$label: wrong error"
+  grep -q "Error(Contract, #$code)" "$LOG" || bail "$label: wrong error"
   record --arg s "$label" --arg e "Error(Contract, #$code)" '.steps += [{step: $s, refused: $e}]'
   printf '  %-52s refused in simulation, Error(Contract, #%s)\n' "$label" "$code"
 }
 view() { # contract, fn args...
   local id=$1
   shift
-  S contract invoke --id "$id" --source deployer --network $NET --send=no -- "$@" 2>"$LOG" || die "view $*"
+  S contract invoke --id "$id" --source deployer --network $NET --send=no -- "$@" 2>"$LOG" || bail "view $*"
 }
 classic() { # label, source, tx new subcommand and args
   local label=$1 src=$2
   shift 2
-  S tx new "$@" --source "$src" --network $NET >"$LOG" 2>&1 || die "$label"
-  step "$label" "$(last_hash)"
+  S tx new "$@" --source "$src" --network $NET >"$LOG" 2>&1 || bail "$label"
+  step "$label" "$(txhash)"
 }
 cash_of() { view "$CASH" balance --id "$(addr "$1")" | tr -d '"'; }
 
 echo "== build"
-timeout 900 stellar contract build >"$LOG" 2>&1 || die "build"
+timeout 900 stellar contract build >"$LOG" 2>&1 || bail "build"
 HEADERS_WASM=target/wasm32v1-none/release/headers.wasm
 PUTS_WASM=target/wasm32v1-none/release/puts.wasm
 sum() { shasum -a 256 "$1" | cut -d' ' -f1; }
 
 echo "== fresh friendbot accounts"
 for n in deployer writer holder relayer; do
-  S keys generate $n --network $NET --fund >"$LOG" 2>&1 || die "friendbot $n"
+  S keys generate $n --network $NET --fund >"$LOG" 2>&1 || bail "friendbot $n"
 done
-CASH=$(S contract id asset --asset "$USDC" --network $NET 2>"$LOG") || die "asset id"
+CASH=$(S contract id asset --asset "$USDC" --network $NET 2>"$LOG") || bail "asset id"
 
 ACCOUNTS=$(jq -n --arg d "$(addr deployer)" --arg w "$(addr writer)" --arg h "$(addr holder)" \
   --arg r "$(addr relayer)" '{deployer: $d, writer: $w, holder: $h, relayer: $r}')
@@ -136,14 +136,14 @@ if [ -n "$REPLAY" ]; then
   while :; do
     T=$(view "$HEADERS" tip | jq -r .height)
     rc=0
-    timeout 600 node scripts/demo-data.mjs "$T" >"$DATA" 2>"$LOG" || rc=$?
+    timeout 600 node ops/demo-data.mjs "$T" >"$DATA" 2>"$LOG" || rc=$?
     [ $rc -eq 0 ] && break
-    [ $rc -eq 3 ] || die "bitcoin data"
+    [ $rc -eq 3 ] || bail "bitcoin data"
     echo "  $(date -u +%H:%M:%SZ) $(tail -1 "$LOG")"
     sleep 120
   done
 else
-  timeout 600 node scripts/demo-data.mjs >"$DATA" 2>"$LOG" || die "bitcoin data"
+  timeout 600 node ops/demo-data.mjs >"$DATA" 2>"$LOG" || bail "bitcoin data"
 fi
 C=$(data .checkpoint.height)
 TIP=$(data .tip)
@@ -158,8 +158,8 @@ echo "== deploy"
 deploy() { # label, wasm, constructor args... ; sets ID
   local label=$1 wasm=$2
   shift 2
-  ID=$(S contract deploy --wasm "$wasm" --source deployer --network $NET -- "$@" 2>"$LOG") || die "$label"
-  step "$label" "$(last_hash)"
+  ID=$(S contract deploy --wasm "$wasm" --source deployer --network $NET -- "$@" 2>"$LOG") || bail "$label"
+  step "$label" "$(txhash)"
 }
 deploy "deploy headers, checkpoint at block $C" $HEADERS_WASM \
   --checkpoint "$(data .checkpoint.header)" --height "$C" --epoch_start "$(data .checkpoint.epochStart)" \
@@ -213,7 +213,7 @@ D=$RESULT
 echo "== a forged header is refused"
 first=$(header 0)
 forged=${first:0:152}$(printf '%08x' $((0x${first:152:8} ^ 1)))
-refused "forged header: one nonce bit changed" 5 relayer "$HEADERS" submit --headers "$forged"
+blocked "forged header: one nonce bit changed" 5 relayer "$HEADERS" submit --headers "$forged"
 if [ "$BEFORE_BUY" -gt 0 ]; then
   send "relay blocks $((C + 1)) to $((C + BEFORE_BUY))" relayer "$HEADERS" submit --headers "$(headers_hex 0 "$BEFORE_BUY")"
 fi
@@ -225,41 +225,41 @@ for p in "A $PUTS $A" "B $PUTS $B" "drill $DRILL $D"; do
 done
 # someone else may relay at any time; the payment only counts if its block came after the purchase
 [ "$(view "$PUTS" put --id "$A" | jq -r .bought_height)" -lt "$(data .payments[0].height)" ] ||
-  die "the payment block was relayed before the purchase, run again"
-refused "early reclaim: the chain is not past expiry" 117 writer "$PUTS" start_reclaim --id "$A"
+  bail "the payment block was relayed before the purchase, run again"
+blocked "early reclaim: the chain is not past expiry" 117 writer "$PUTS" start_reclaim --id "$A"
 
 echo "== the payments are mined: relay up to the tip and prove"
 send "relay blocks $((C + BEFORE_BUY + 1)) to $TIP" relayer "$HEADERS" submit --headers "$(headers_hex "$BEFORE_BUY" $((TIP - C)))"
 BEFORE=$(cash_of holder)
 proof 1
-refused "wrong amount: put B asks 1 sat more" 115 relayer "$PUTS" exercise --id "$B" "${PROOF[@]}"
-refused "wrong payment: put A given B's transaction" 115 relayer "$PUTS" exercise --id "$A" "${PROOF[@]}"
+blocked "wrong amount: put B asks 1 sat more" 115 relayer "$PUTS" exercise --id "$B" "${PROOF[@]}"
+blocked "wrong payment: put A given B's transaction" 115 relayer "$PUTS" exercise --id "$A" "${PROOF[@]}"
 proof 0
 send "a third party proves the payment for put A" relayer "$PUTS" exercise --id "$A" "${PROOF[@]}"
-PAYOUT=$(last_hash)
-eq "$(cash_of holder)" $((BEFORE + $(term a strike))) "holder received the strike"
+PAYOUT=$(txhash)
+same "$(cash_of holder)" $((BEFORE + $(term a strike))) "holder received the strike"
 echo "  holder's USDC rose by the strike; the submitter got nothing"
-refused "replay: put A again" 107 relayer "$PUTS" exercise --id "$A" "${PROOF[@]}"
-refused "replay: A's payment used on put B" 115 relayer "$PUTS" exercise --id "$B" "${PROOF[@]}"
-refused "replay: a new put on a used script" 103 writer "$PUTS" write --writer "$(addr writer)" --sats 1000 \
+blocked "replay: put A again" 107 relayer "$PUTS" exercise --id "$A" "${PROOF[@]}"
+blocked "replay: A's payment used on put B" 115 relayer "$PUTS" exercise --id "$B" "${PROOF[@]}"
+blocked "replay: a new put on a used script" 103 writer "$PUTS" write --writer "$(addr writer)" --sats 1000 \
   --strike "$(term a strike)" --premium "$(term a premium)" --btc_script "$S0" --sell_by $SELL_BY --expiry_height $EXPIRY
 
 echo "== drill: expiry passed with no payment"
 send "start the reclaim challenge" relayer "$DRILL" start_reclaim --id "$D"
-refused "early reclaim: challenge still open" 120 writer "$DRILL" reclaim --id "$D"
+blocked "early reclaim: challenge still open" 120 writer "$DRILL" reclaim --id "$D"
 echo "  waiting out the 60 s challenge"
 sleep 70
 BEFORE=$(cash_of writer)
 send "writer reclaims the drill put" relayer "$DRILL" reclaim --id "$D"
-eq "$(cash_of writer)" $((BEFORE + $(term drill strike))) "writer got the strike back"
+same "$(cash_of writer)" $((BEFORE + $(term drill strike))) "writer got the strike back"
 
 echo "== one put stays on sale, for a Bitcoin address whose key we hold"
-KEY=$(node scripts/btc-address.mjs "$CFG/btc.key" 2>"$LOG") || die "bitcoin address"
+KEY=$(node ops/btc-address.mjs "$CFG/btc.key" 2>"$LOG") || bail "bitcoin address"
 SALE_EXPIRY=$((TIP + $(data .term)))
 SALE_SELL_BY=$(($(date +%s) + 5 * 86400))
 write "writer offers a put near the market" "$PUTS" "$(jq -r .script <<<"$KEY")" sale $SALE_EXPIRY $SALE_SELL_BY
 SALE=$RESULT
-eq "$(view "$PUTS" put --id "$SALE" | jq -r .status)" 0 "the put is on sale"
+same "$(view "$PUTS" put --id "$SALE" | jq -r .status)" 0 "the put is on sale"
 
 record --arg payout "$PAYOUT" --argjson p "$(data '[.payments[] | {txid, height, value, script, address}]')" --argjson a "$A" --argjson b "$B" --argjson d "$D" \
   --argjson price "$(data .price)" --argjson sale "$(jq -c --argjson key "$KEY" --argjson id "$SALE" --argjson e $SALE_EXPIRY \
@@ -269,4 +269,4 @@ record --arg payout "$PAYOUT" --argjson p "$(data '[.payments[] | {txid, height,
 mv "$OUT" "$FINAL"
 echo
 echo "done. record: $FINAL"
-echo "check it: node scripts/verify.mjs $FINAL"
+echo "check it: node ops/verify.mjs $FINAL"
