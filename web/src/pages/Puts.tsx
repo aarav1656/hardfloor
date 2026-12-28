@@ -37,6 +37,19 @@ async function readChain(d: Deployment): Promise<Chain> {
 type Done = string | { text: string; hash?: string } | void;
 type Act = (label: string, job: (note: (t: string) => void) => Promise<Done>) => void;
 
+/** Sends the missing headers, then reads the contract again: the buy goes ahead only when it really holds them. */
+async function updateBlocks(buyer: Signer, d: Deployment, note: (t: string) => void) {
+  try {
+    await relay(buyer, d.headers.id, note);
+    note('Checking that the contract holds them');
+    const tip = await contractTip(d.headers.id);
+    if (tipFreshness(Math.floor(Date.now() / 1000), tip.time, d.puts.max_tip_age_secs).stale)
+      throw new Error(`Bitcoin's newest block, ${tip.height}, is itself older than ${duration(d.puts.max_tip_age_secs)}. Try again after the next block.`);
+  } catch (err) {
+    throw new Error(`Could not update the Bitcoin blocks, so nothing was bought. ${errorText(err)}`);
+  }
+}
+
 /** Whole seconds, moved every 30 s so ages tick without refetching. */
 function useNow() {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
@@ -270,7 +283,7 @@ function Desk({ d, tab }: { d: Deployment; tab: View }) {
               </div>
             </div>
             {current && (
-              <PutTicket key={String(current.id)} price={price} now={now} p={current} d={d} chain={chain} signer={signer} busy={!!busy} act={act} relayHeaders={relayHeaders} guest={guest} />
+              <PutTicket key={String(current.id)} price={price} now={now} p={current} d={d} chain={chain} signer={signer} busy={!!busy} act={act} guest={guest} />
             )}
           </div>
         )}
@@ -326,7 +339,7 @@ function HeadersPanel({ d, chain, now, busy, signer, relayHeaders, error }: { d:
   );
 }
 
-function PutTicket({ p, d, chain, signer, busy, act, price, now, relayHeaders, guest }: { price: Price | null; now: number; p: Put; d: Deployment; chain: Chain | null; signer: Signer | null; busy: boolean; act: Act; relayHeaders: () => void; guest: (note: (t: string) => void) => Promise<Signer> }) {
+function PutTicket({ p, d, chain, signer, busy, act, price, now, guest }: { price: Price | null; now: number; p: Put; d: Deployment; chain: Chain | null; signer: Signer | null; busy: boolean; act: Act; guest: (note: (t: string) => void) => Promise<Signer> }) {
   const status = STATUS[p.status];
   const me = signer?.address;
   const buy = chain
@@ -337,6 +350,7 @@ function PutTicket({ p, d, chain, signer, busy, act, price, now, relayHeaders, g
         maxTipAge: d.puts.max_tip_age_secs,
         minExpiryBlocks: d.puts.min_expiry_blocks,
         contractTip: chain.contract,
+        publicTip: chain.publicTip,
       })
     : { stale: false, reasons: ['Waiting for the contract headers.'] };
   const live = status === 'Open' || status === 'Sold';
@@ -410,13 +424,21 @@ function PutTicket({ p, d, chain, signer, busy, act, price, now, relayHeaders, g
                   onClick={() =>
                     act(`Buy put ${p.id}`, async (note) => {
                       const buyer = signer ?? (await guest(note));
-                      note(`Buying put ${p.id}`);
+                      const steps = buy.stale ? 2 : 1;
+                      if (buy.stale) await updateBlocks(buyer, d, (t) => note(`Step 1 of ${steps}: ${t}`));
+                      note(`${steps > 1 ? `Step ${steps} of ${steps}: b` : 'B'}uying put ${p.id}`);
                       return (await invoke(buyer, d.puts.id, 'buy', [u64(p.id), addr(buyer.address)])).hash;
                     })
                   }
                 >
-                  Buy for {money(p.premium)}
+                  {buy.stale ? 'Update blocks and buy' : `Buy for ${money(p.premium)}`}
                 </Button>
+                {buy.stale && chain && (
+                  <p className="text-[13px] leading-5 text-muted-foreground">
+                    The contract's Bitcoin blocks are {duration(tipFreshness(now, chain.contract.time, d.puts.max_tip_age_secs).ageSecs)} old, over its limit of {duration(d.puts.max_tip_age_secs)}.
+                    One click sends the missing headers from {signer ? 'your account' : 'a throwaway test account'}, then buys for {money(p.premium)}.
+                  </p>
+                )}
                 {!signer && <p className="text-[13px] text-muted-foreground">No wallet needed: a throwaway test account pays.</p>}
                 {buy.reasons.map((r) => (
                   <p key={r} className="flex gap-2 text-[14px] leading-5 text-warn">
@@ -424,11 +446,6 @@ function PutTicket({ p, d, chain, signer, busy, act, price, now, relayHeaders, g
                     {r}
                   </p>
                 ))}
-                {buy.stale && (
-                  <Button variant="outline" size="lg" disabled={busy} onClick={relayHeaders}>
-                    Relay headers
-                  </Button>
-                )}
               </>
             )}
             {status === 'Sold' && chain && chain.publicTip >= p.expiry_height + p.conf && !p.reclaim_at && (

@@ -30,16 +30,22 @@ export type BuyInput = {
   maxTipAge: number;
   minExpiryBlocks: number;
   contractTip: { height: number; time: number };
+  /** newest block both public sources have: where the contract's tip lands once it is brought up to date */
+  publicTip?: number;
 };
 
-/** Mirrors the contract's buy checks that the page can read, so a refusal is explained before it is paid for. */
+/**
+ * Mirrors the contract's buy checks that the page can read, so a refusal is explained before it is paid for.
+ * A stale tip is not a refusal: the buy button sends the missing headers first, so the expiry rule is
+ * checked against the tip the contract will have after that.
+ */
 export function buyGate(g: BuyInput): { stale: boolean; reasons: string[] } {
   const stale = tipFreshness(g.now, g.contractTip.time, g.maxTipAge).stale;
   const reasons: string[] = [];
-  if (stale) reasons.push('The contract headers are stale. Relay headers before buying.');
   if (g.now > g.sellBy) reasons.push('The sale of this put has closed.');
-  if (g.expiryHeight < g.contractTip.height + g.minExpiryBlocks)
-    reasons.push(`This put ends at block ${g.expiryHeight}, under ${g.minExpiryBlocks} blocks above the contract's block ${g.contractTip.height}.`);
+  const tip = stale ? Math.max(g.contractTip.height, g.publicTip ?? 0) : g.contractTip.height;
+  if (g.expiryHeight < tip + g.minExpiryBlocks)
+    reasons.push(`This put ends at block ${g.expiryHeight}, under ${g.minExpiryBlocks} blocks above ${stale ? 'the newest Bitcoin block' : "the contract's block"} ${tip}.`);
   return { stale, reasons };
 }
 

@@ -37,14 +37,18 @@ test('a tip is stale only when older than the limit, exactly equal is fresh', ()
   assert.deepEqual(tipFreshness(10_000, 9_000, 14_400), { ageSecs: 1000, stale: false, freshForSecs: 13_400 });
 });
 
-test('buying is refused for a stale tip, a closed sale and an expiry too close to the tip', () => {
+test('buying is refused for a closed sale and an expiry too close to the tip; a stale tip only asks for headers first', () => {
   const open: BuyInput = { now: 10_000, sellBy: 10_000, expiryHeight: 1036, maxTipAge: 3600, minExpiryBlocks: 36, contractTip: { height: 1000, time: 9_000 } };
   assert.deepEqual(buyGate(open), { stale: false, reasons: [] });
   const refused: [Partial<BuyInput>, RegExp][] = [
-    [{ contractTip: { height: 1000, time: 10_000 - 3601 } }, /stale/],
     [{ now: 10_001 }, /closed/],
     [{ expiryHeight: 1035 }, /under 36 blocks/],
   ];
   for (const [change, why] of refused) assert.match(buyGate({ ...open, ...change }).reasons.join(' '), why);
-  assert.equal(buyGate({ ...open, contractTip: { height: 1000, time: 10_000 - 3601 } }).stale, true);
+  // stale: the button relays first, so no refusal, and the expiry is judged against the public tip the contract will reach
+  const stale = { ...open, contractTip: { height: 1000, time: 10_000 - 3601 } };
+  assert.deepEqual(buyGate(stale), { stale: true, reasons: [] });
+  assert.deepEqual(buyGate({ ...stale, publicTip: 1035 }).reasons.length, 1);
+  assert.match(buyGate({ ...stale, publicTip: 1035 }).reasons[0], /newest Bitcoin block 1035/);
+  assert.deepEqual(buyGate({ ...stale, publicTip: 1000 }).reasons, []);
 });
