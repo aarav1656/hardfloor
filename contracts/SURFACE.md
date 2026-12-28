@@ -139,16 +139,63 @@ A proof that `headers` refuses fails `exercise` with the `headers` code (1 to 15
 Events (topic is the name, then the put id; data is a map):
 `written{writer, strike, sats}`, `cancelled{}`, `bought{holder, height}`, `exercised{holder, txid, vout, height}`, `reclaim_started{reclaim_at}`, `reclaimed{writer}`. Credits: topic `["credited", who]` data `{amount}`, topic `["withdrawn", who]` data `{amount}`.
 
-## Measured costs (testnet, `ops/measure.sh`, 2026-12-27T20:48:27Z)
+## Contract `writer`
 
-The limit is 400,000,000 instructions per transaction. Headers are real mainnet headers; the batch of 24 crosses a retarget.
+A writer that is an account contract. `puts` is unchanged: it calls `writer.require_auth()`, and the host asks this contract's `__check_auth`. No admin, no upgrade.
+
+```rust
+fn __constructor(owner: BytesN<1952>,      // ML-DSA-65 public key
+                 proof: BytesN<3309>,      // the owner key's signature over its own bytes
+                 puts: Address);           // the one puts contract, fixed for good
+fn set_mandate(mandate: Mandate);          // owner signs; replaces the whole mandate
+fn revoke();                               // owner signs
+fn set_owner(owner: BytesN<1952>, proof: BytesN<3309>);   // owner signs; ends the mandate
+// views
+fn owner() -> BytesN<1952>;
+fn puts() -> Address;
+fn seq() -> u32;                           // the number the next mandate has to carry
+fn mandate() -> Option<Mandate>;
+
+struct Mandate { delegate: Address, scripts: Vec<Bytes>, max_price: i128, min_premium_bps: u32,
+                 budget: i128, valid_until: u64, last_expiry_height: u32, seq: u32 }
+type Signature = Option<BytesN<3309>>;     // the owner's signature, or void when the delegate signs
+```
+
+Rules:
+- **Owner.** The signature is ML-DSA-65 (FIPS 204) over the 32-byte Soroban authorization payload with context string `hardfloor writer auth v1`. It allows any call. The constructor and `set_owner` take a signature over the key's own bytes with context `hardfloor writer key v1`, so a mistyped key is refused.
+- **Delegate.** Credentials are `ADDRESS_WITH_DELEGATES` (CAP-71) with a void account signature and exactly one delegate, the one the mandate names. The signed call must be one of three on `puts`: `write` for this account inside the mandate, with one `transfer` of exactly the strike to `puts` below it; `cancel`; or `withdraw` for this account.
+- **Terms of a `write`.** `btc_script` is in `scripts` and is removed by the call. `strike * 100,000,000 <= max_price * sats`. `premium * 10,000 >= strike * min_premium_bps`. `strike <= budget`, and the budget goes down by the strike. Now and `sell_by` are at most `valid_until`. `expiry_height <= last_expiry_height`. A cancelled offer refills neither the budget nor the scripts.
+- **`seq`.** Every mandate, revoke, new owner and delegated offer adds 1. A mandate signed before any of them fails with 211, so a revoke also ends a signed mandate that is still on its way, and two budgets never add up.
+- `cancel` and `withdraw` keep working for the delegate after `valid_until`, until a revoke. The delegate can cancel offers the owner wrote.
+- A revoke leaves offers on sale. Cancel them first.
+- `puts` counts a script and an outpoint once per writer address. List a Bitcoin address in one account only, or one payment pays out in each.
+- Sign `ADDRESS_V2` credentials (the default of stellar-sdk 17.4). They name the account. With the older `ADDRESS` kind, use one key per account.
+- A mandate is one instance entry of at most 65,536 bytes. 1,800 addresses fit.
+
+Errors (`writer`, from 201). The host reports a refused signature as `Error(Auth, InvalidAction)`; the code is in the diagnostic events of the simulation.
+
+| code | name | code | name |
+|---|---|---|---|
+| 201 | BadMandate | 207 | PriceTooHigh |
+| 202 | NoMandate | 208 | PremiumTooLow |
+| 203 | NotDelegate | 209 | OverBudget |
+| 204 | NotAllowed | 210 | ExpiryTooLate |
+| 205 | MandateOver | 211 | StaleMandate |
+| 206 | ScriptNotListed | | |
+
+Events: `["mandate_set", delegate]` data `{budget, valid_until}`, `["mandate_revoked"]`, `["owner_set"]`.
+
+## Measured costs (testnet, `ops/measure.sh`, 2026-12-28T10:29:16Z)
+
+The limit is 400,000,000 instructions per transaction. Headers are real mainnet headers; the batch of 24 crosses a retarget and the batch of 144 is one day of Bitcoin.
 
 | call | instructions | fee in XLM | transaction |
 |---|---|---|---|
-| submit, 1 header | 1,271,700 | 0.0006 | `5ddfd4102532732de5d327f9dd8520c155adbc21f9607424ac931fb85c9f08c2` |
-| submit, 6 headers | 2,473,373 | 0.2137 | `6c9ad9c9bacc172bbe5f1ffacfdab069b08e7d55b610a440df8e73989a55cab3` |
-| submit, 24 headers | 5,086,862 | 0.2141 | `5bb0d0f081b45953018f9d87526f36d87d95718d2fe22a5072aaba8f0ad5711d` |
-| exercise (branch of 12) | 3,035,145 | 0.0331 | `20f77b716ead661d0bec52b1a718c5feda146169611b6c060b328c604ebb8ba9` |
+| submit, 1 header | 1,271,700 | 0.0006 | `14a87c40bc56b79f0249a2e62fee90eaf64b85c520ce0f4528683a4e07250cba` |
+| submit, 6 headers | 2,473,373 | 0.3208 | `350e33bd70501048263db33d301993de7599125c9e30427c99e2b7edc027c471` |
+| submit, 24 headers | 5,086,862 | 0.3212 | `6094340ed6f04e7e3bc1d9feedd9d2807af8f88f17813b9d21b619fad8b2109f` |
+| submit, 144 headers | 21,145,835 | 2.8845 | `e9d356382830615dfa03d64476bd9d2710a2d5645dbcbf2b65d81db16fd269b5` |
+| exercise | 3,038,712 | 0.0489 | `f82f72f128128eb88eb94615944adad92a1581793b5b733f29e7e692d7f20126` |
 
 ## deployments/testnet.json
 

@@ -31,6 +31,17 @@ Changes after the audit (review/FINDINGS.md), and contracts/SURFACE.md is exact:
 
 Invariants to property test: USDC held equals unsold and open strikes plus credits; a put pays out once; no outpoint pays twice; nobody but the holder receives a strike; the writer cannot reclaim while a valid proof is still possible inside the challenge.
 
+## Contract `writer` (an account, optional)
+
+A writer can be a contract account in place of a plain one. `puts` does not change.
+
+- The owner is one ML-DSA-65 key. It can do anything, and it signs a mandate.
+- The mandate names one delegate, any Stellar address, and binds it: listed Bitcoin addresses (one put each), highest price per bitcoin, lowest premium, budget, last sale time, last expiry block.
+- The delegate can offer inside the mandate, cancel an unsold offer and collect a credit. Nothing else. It never sends USDC anywhere but into a put on the owner's terms.
+- A mandate signed before the last offer or revoke is void.
+
+Invariants to property test: cash leaves the account through the delegate only as the strike of a put on the mandate's terms, and never more than the budget in total.
+
 ## Known risk to design for, and to state in the app
 
 The holder sends irreversible BTC before the USDC arrives. The app must: show the address only when the put is open, the tip is fresh and enough blocks remain; show the last safe block; refuse near expiry; let anyone relay headers with one click. A payment mined after expiry_height is lost to the holder. Say so before they pay.

@@ -2,6 +2,7 @@
 # Breaks one money guard at a time in a scratch copy and expects that contract's
 # tests to go red, then runs the untouched copy and expects green. Exit 1 if any
 # mutation survives. The output of a run is kept in contracts/MUTATIONS.md.
+#   ops/mutate.sh [crate | Mnn]   one contract or one mutation, for example: ops/mutate.sh writer
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:$PATH"
@@ -11,12 +12,14 @@ trap 'rm -rf "$work"' EXIT
 cp -R Cargo.toml Cargo.lock rust-toolchain.toml contracts "$work"/
 survived=0
 n=0
+only=${1:-}
 
 probe() { (cd "$work" && cargo test -p "$1" 2>&1); }
 
 flip() { # crate, name, exact source text, replacement
   local src="$work/contracts/${6:-$1}/src/${5:-lib.rs}" out
   n=$((n + 1))
+  [ -z "$only" ] || [ "$1" = "$only" ] || [ "M$n" = "$only" ] || return 0
   cp "$src" "$work/orig"
   FROM="$3" TO="$4" perl -0pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/' "$src"
   if cmp -s "$src" "$work/orig"; then echo "STALE  $2: source text not found"; exit 1; fi
@@ -89,13 +92,64 @@ flip puts "cancel only while unsold" 'if put.status != Status::Open {
         put.status = Status::Cancelled;' 'live(&env);
         put.status = Status::Cancelled;'
 flip puts "failed payout becomes a credit" 'save(env, &Key::Credit(to.clone()), &(credit_of(env, to) + amount));' ''
+flip puts "no question to any other contract function" 'put.status = Status::Exercised;' 'put.status = Status::Exercised;
+        let _ = TokenClient::new(&env, &config(&env).cash).decimals();'
 flip puts "a credit is paid once" 'env.storage().persistent().remove(&Key::Credit(who.clone()));' ''
 
-if out=$(probe headers) && out2=$(probe puts); then
-  echo "GREEN  all guards restored"
-  { grep -E '^test result' <<<"$out" | head -1; grep -E '^test result' <<<"$out2" | head -1; } | sed 's/^/         /'
-else
-  tail -30 <<<"$out${out2:-}"
-  exit 1
-fi
+# ---- writer: what a delegate key can and cannot do
+flip writer "the owner's signature is checked" 'verify(&env, &Self::owner(env.clone()), &signature_payload.into(), &sig, AUTH);' ''
+flip writer "one purpose per signature" 'const KEY: &[u8] = b"hardfloor writer key v1";' 'const KEY: &[u8] = AUTH;'
+flip writer "a new owner key is proved" 'verify(env, owner, &owner.clone().into(), proof, KEY);' ''
+flip writer "exactly the named delegate" 'if env.custom_account().get_delegated_signers() != Vec::from_array(&env, [m.delegate.clone()]) {' 'if false {'
+flip writer "the delegate signs" 'env.custom_account().delegate_auth(&m.delegate);' ''
+flip writer "only the account's puts contract" 'if root.contract != puts {' 'if false {'
+flip writer "nothing but write, cancel and withdraw" '        Err(Error::NotAllowed)
+    }
+}' '        Ok(())
+    }
+}'
+flip writer "a write carries one transfer" '"write") && auth_contexts.len() == 2' '"write")'
+flip writer "a cancel carries nothing else" 'if home && auth_contexts.len() == 1 {' 'if home {'
+flip writer "the transfer is in the cash" 'pull.contract != cash(&env)
+                || ' ''
+flip writer "the transfer is a transfer" 'pull.fn_name != symbol_short!("transfer")
+                || ' ''
+flip writer "the strike goes to puts" '|| arg::<Address>(&env, &pull, 1)? != puts' ''
+flip writer "the transfer is the strike" '|| arg::<i128>(&env, &pull, 2)? != strike' ''
+flip writer "a write is for this account" 'call.args.len() != 7 || arg::<Address>(env, call, 0)? != env.current_contract_address()' 'call.args.len() != 7'
+flip writer "a withdrawal is for this account" ' && arg::<Address>(&env, &root, 0)? == me' ''
+flip writer "no offer after the mandate" 'if env.ledger().timestamp() > m.valid_until || sell_by > m.valid_until {' 'if sell_by > m.valid_until {'
+flip writer "no sale after the mandate" 'env.ledger().timestamp() > m.valid_until || sell_by > m.valid_until' 'env.ledger().timestamp() > m.valid_until'
+flip writer "last expiry block" 'if expiry_height > m.last_expiry_height {' 'if false {'
+flip writer "budget" 'strike > m.budget' 'false'
+flip writer "budget is used up" 'm.budget -= strike;' ''
+flip writer "price ceiling" 'if strike * SATS_PER_BTC > m.max_price.saturating_mul(sats as i128) {' 'if false {'
+flip writer "premium floor" 'if premium.saturating_mul(10_000) < strike * m.min_premium_bps as i128 {' 'if false {'
+flip writer "the owner's Bitcoin addresses only" 'let at = m.scripts.first_index_of(&script).ok_or(Error::ScriptNotListed)?;
+    m.scripts.remove(at);' ''
+flip writer "an address is used once" 'm.scripts.remove(at);' 'let _ = at;'
+flip writer "the owner signs a mandate" 'me.require_auth();
+        if mandate.seq' 'if mandate.seq'
+flip writer "the owner signs a revoke" 'env.current_contract_address().require_auth();
+        drop_mandate' 'drop_mandate'
+flip writer "the owner signs a new owner" 'env.current_contract_address().require_auth();
+        install' 'install'
+flip writer "a new owner ends the mandate" 'install(&env, &owner, &proof);
+        drop_mandate(&env);' 'install(&env, &owner, &proof);'
+flip writer "a delegate is not the account, puts or cash" '[me, Self::puts(env.clone()), cash(&env)].contains(&mandate.delegate)
+            || ' ''
+flip writer "budget bound" '|| mandate.budget > i128::MAX / SATS_PER_BTC' ''
+flip writer "an offer voids a mandate signed before it" 'move_on(&env);
+            env.storage()' 'env.storage()'
+flip writer "a revoke voids a mandate signed before it" 'env.storage().instance().remove(&Key::Mandate);
+    move_on(env);' 'env.storage().instance().remove(&Key::Mandate);'
+flip writer "a mandate voids another signed beside it" 'move_on(&env);
+        env.storage()' 'env.storage()'
+
+case $only in M*) exit $survived ;; esac
+for crate in ${only:-headers puts writer}; do
+  out=$(probe "$crate") || { tail -30 <<<"$out"; exit 1; }
+  echo "GREEN  $crate: all guards restored"
+  grep -E '^test result' <<<"$out" | head -1 | sed 's/^/         /'
+done
 exit $survived
