@@ -10,7 +10,7 @@ import {
   scValToNative,
   xdr,
 } from '@stellar/stellar-sdk';
-import { FRIENDBOT, HORIZON, PASSPHRASE, RPC_URL } from '../config.ts';
+import { FRIENDBOT, PASSPHRASE, RPC_URL } from '../config.ts';
 import { again } from './again.ts';
 import { explain } from './errors.ts';
 
@@ -118,30 +118,17 @@ export async function friendbot(address: string) {
 
 export const trust = (signer: Signer, asset: Asset) => sendSigned(signer, Operation.changeTrust({ asset }), false);
 
-/** Buys `amount` of the cash asset with XLM on the testnet DEX. */
+/** Buys `amount` of the cash asset with XLM on the testnet DEX. Test USDC costs about 0.63 XLM: the cap of 2 stands in for a quote. */
 export async function buyWithXlm(signer: Signer, asset: Asset, amount: string) {
-  const q = new URLSearchParams({
-    source_assets: 'native',
-    destination_asset_type: 'credit_alphanum4',
-    destination_asset_code: asset.getCode(),
-    destination_asset_issuer: asset.getIssuer()!,
-    destination_amount: amount,
-  });
-  const res = await fetch(`${HORIZON}/paths/strict-receive?${q}`, { signal: AbortSignal.timeout(20_000) });
-  const best = (await res.json().catch(() => null))?._embedded?.records?.[0];
-  if (!res.ok || !best) throw new Error('The testnet DEX has no offer for that amount of USDC right now.');
-  const path = (best.path as { asset_type: string; asset_code: string; asset_issuer: string }[]).map((p) =>
-    p.asset_type === 'native' ? Asset.native() : new Asset(p.asset_code, p.asset_issuer),
-  );
   return sendSigned(
     signer,
     Operation.pathPaymentStrictReceive({
       sendAsset: Asset.native(),
-      sendMax: (Number(best.source_amount) * 1.05).toFixed(7),
+      sendMax: (Number(amount) * 2).toFixed(7),
       destination: signer.address,
       destAsset: asset,
       destAmount: amount,
-      path,
+      path: [],
     }),
     false,
   );

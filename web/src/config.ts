@@ -3,7 +3,6 @@ import type { RawPut } from './lib/recorded.ts';
 
 export const PASSPHRASE = Networks.TESTNET;
 export const RPC_URL = 'https://soroban-testnet.stellar.org';
-export const HORIZON = 'https://horizon-testnet.stellar.org';
 export const FRIENDBOT = 'https://friendbot.stellar.org';
 export const EXPLORER = 'https://stellar.expert/explorer/testnet';
 
