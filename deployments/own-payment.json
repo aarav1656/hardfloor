@@ -1,0 +1,44 @@
+{
+  "what": "a put to be settled with the team's own bitcoin, not a customer's",
+  "puts": "CDK7OWIQBUUQJWZJSACE4UOT76ANDX4JOJ2BMFJRBNAFLEE5R4CMFLN5",
+  "headers": "CBV4F4E3K6DR6KC7JLI53NXE7PFZKKYKRQKRFL7O4EDA4SLMKFBNJ7HD",
+  "put": 34,
+  "writer": "GBYYBDXZZ3E24HFDHZVCFXXRI5IZA4YGOAYW5XKLLJFUANZ5FH334356",
+  "holder": "GDVOLIVRGO4YS7Z2VO3YLYE4VB6QSWA66TNULTDTL3OLE2Z5AOOWDPO3",
+  "btc_address": "bc1qgpfqumh9lnppg5z56hrpvtfvf6zld55gnkmq5z",
+  "btc_script": "001440520e6ee5fcc2145054d5c6162d2c4e85f6d288",
+  "sats": 5000,
+  "strike": "27500000",
+  "premium": "7000000",
+  "floor_usd": 55000,
+  "price": {
+    "btc_usd": 48552,
+    "at": "2026-12-28T13:23:40.205Z",
+    "sources": [
+      {
+        "url": "https://api.coinbase.com/v2/prices/BTC-USD/spot",
+        "usd": 48564.68
+      },
+      {
+        "url": "https://api.kraken.com/0/public/Ticker?pair=XBTUSD",
+        "usd": 48538.7
+      }
+    ]
+  },
+  "bought_height": 982004,
+  "expiry_height": 983012,
+  "steps": [
+    {
+      "step": "relay blocks 981997 to 982004",
+      "hash": "ca2cb212d27050e21a1d84224be1f560b379af51b8301f8ac35105adf82b929c"
+    },
+    {
+      "step": "writer offers 5000 sats at 55000 USD per BTC",
+      "hash": "3c4c88420dcce3d3f0cdb34ecb10cee8e9cfcbdd2c40bf84a60799c67615afd8"
+    },
+    {
+      "step": "holder buys it",
+      "hash": "0e6d23e76e3f4728564e76e8f011efa58da5010683a502cb2a2888d59679f402"
+    }
+  ]
+}
