@@ -12,7 +12,7 @@ Hardfloor is a put option on native BTC. The contract checks a real Bitcoin paym
 git clone https://github.com/aarav1656/hardfloor && cd hardfloor && ops/demo.sh
 ```
 
-It plays the whole story on testnet with fresh accounts: deploy, lock the strike, buy, relay real mainnet headers, prove the payment, pay the holder. You need no BTC. It uses Rust through rustup, Stellar CLI 30, Node 22 or newer, `jq`, `curl` and GNU `timeout`.
+It plays the whole story on testnet with fresh accounts: deploy, lock the strike, buy, relay real mainnet headers, prove the payment, pay the holder. It takes about 5 minutes and no BTC. It uses Rust through rustup, Stellar CLI 30, Node 22 or newer, `jq`, `curl` and GNU `timeout`.
 
 **In the browser, with nothing to install:** open [Try it](https://aarav1656.github.io/hardfloor/#/try) and press one button.
 
