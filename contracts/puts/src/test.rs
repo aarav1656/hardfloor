@@ -811,3 +811,62 @@ fn random_operation_sequences_hold_the_invariants() {
         assert!(n >= 3, "{name} reached only {n} times");
     }
 }
+
+/// No price feed: over a whole life, a put asks only the header chain about
+/// blocks and only the cash token to move money. There is no third contract and
+/// no other question a price could come through.
+#[test]
+fn a_put_calls_nothing_but_the_headers_and_the_cash() {
+    use soroban_sdk::xdr::{ContractEventBody, ScVal};
+    use std::collections::BTreeSet;
+    use std::string::{String, ToString};
+
+    let mut w = World::new();
+    let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
+    let named = |w: &World, id: &[u8]| {
+        for (name, a) in [("headers", &w.headers), ("cash", &w.cash), ("puts", &w.puts)] {
+            let Ok(soroban_sdk::xdr::ScAddress::Contract(c)) = a.clone().try_into() else { continue };
+            if c.0 .0 == *id {
+                return name.to_string();
+            }
+        }
+        "another contract".to_string()
+    };
+    let mut note = |w: &World| {
+        for e in w.env.host().get_diagnostic_events().unwrap().0 {
+            let ContractEventBody::V0(body) = e.event.body;
+            let [ScVal::Symbol(kind), ScVal::Bytes(callee), ScVal::Symbol(name)] = body.topics.as_slice() else { continue };
+            if kind.0.to_string() == "fn_call" {
+                seen.insert((named(w, callee.as_slice()), name.0.to_string()));
+            }
+        }
+    };
+
+    let cancelled = w.write(0, 1, w.height() + 30);
+    note(&w);
+    w.c().cancel(&cancelled);
+    note(&w);
+    let (id, at) = {
+        let id = w.write(0, 2, w.height() + 10);
+        w.c().buy(&id, &w.actors[1]);
+        note(&w);
+        let at = w.pay(&[(1000, &script(2))]);
+        w.mine(MIN_CONF);
+        (id, at)
+    };
+    w.try_exercise(id, at).unwrap();
+    note(&w);
+    let unpaid = w.write(0, 3, w.height() + 10);
+    w.c().buy(&unpaid, &w.actors[1]);
+    w.mine(10 + MIN_CONF);
+    w.c().start_reclaim(&unpaid);
+    note(&w);
+    w.wait(CHALLENGE);
+    w.c().reclaim(&unpaid);
+    note(&w);
+
+    let entry = ["buy", "cancel", "exercise", "reclaim", "start_reclaim", "write"].map(|f| ("puts", f));
+    let asked = [("cash", "transfer"), ("headers", "tip"), ("headers", "verify")];
+    let want: BTreeSet<_> = entry.iter().chain(&asked).map(|(c, f)| (c.to_string(), f.to_string())).collect();
+    assert_eq!(seen, want);
+}
