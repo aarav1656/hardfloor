@@ -70,6 +70,9 @@ button:disabled { opacity: 0.6; cursor: progress; }
   .moved { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .moved dd { margin-bottom: 8px; }
 }
+.said { list-style: none; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 16px; }
+.said li { border-left: 8px solid var(--floor); background: var(--slab); padding: 14px 16px; font-size: 14px; }
+.said blockquote { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
 .fine { color: var(--muted); font-size: 14px; }
 .statements { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; margin: 32px 0; }
 .statements > div { border-top: 4px solid var(--ink); padding-top: 12px; }

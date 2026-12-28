@@ -66,6 +66,39 @@ The premium is twice the Black-Scholes value of the put for a 7 day term, at the
 - **The holder:** a small miner or a freelancer paid in BTC who wants a known dollar floor without an exchange account.
 - **The writer:** someone with idle USDC who is paid a premium while waiting to buy BTC at the strike.
 
+## Dollar bills, bitcoin income
+
+Miners and freelancers, in their own words:
+
+> "We have expenses denominated primarily in United States dollars. As such, we are likely to need to sell a portion of the bitcoin we mine to generate dollars to meet expenses."
+> Cipher Mining, a listed miner, [annual report for 2023](https://www.sec.gov/Archives/edgar/data/1819989/000095017024025442/cifr-20231231.htm)
+
+> "Electricity for the miners was paid each month with the bitcoin mined. Of the .9 BTC mined between 2021 and today, .7 BTC went to electricity costs."
+> A home miner with six machines, [r/Bitcoin, 2024](https://www.reddit.com/r/Bitcoin/comments/1cr3m1b/psa_i_lost_nearly_all_my_bitcoin_by_mining_bitcoin/)
+
+> "Can't immediately pay my bills with it." and "Is influenced by the market trends, so if there's a crash like with Bitcoin, I lose money."
+> A freelancer on why they do not take crypto, [r/freelance, 2018](https://www.reddit.com/r/freelance/comments/83xx0f/comment/dvlreeg/)
+
+> "which crypto exchange allows for crypto options trading with expiration (call or put) without KYC?"
+> A trader asking on [r/CryptoFutures, 2024](https://www.reddit.com/r/CryptoFutures/comments/1g6c3cr/crypto_exchange_with_call_or_put_options_without/)
+
+What the options venues ask for, from their own pages:
+
+- **Identity.** Deribit: "Each individual client is required to complete our Know-Your-Customer (“KYC”) process before they can make any deposits and start trading." ([Verify as Individual](https://support.deribit.com/hc/en-us/articles/25944516151965-Verify-as-Individual))
+- **Custody.** Deribit: "Customers are required to deposit underlying Virtual Assets as initial and variation margin when they enter into derivative contracts" ([Custody Policy](https://support.deribit.com/hc/en-us/articles/25944547383453-Custody-Policy))
+- **Residency.** Deribit is closed to residents of the United States, Canada and Japan, and to UK retail clients, among others. ([Restricted Jurisdictions](https://support.deribit.com/hc/en-us/articles/25944487427741-Restricted-Jurisdictions))
+- **Size.** The smallest bitcoin option on these venues, read from their public APIs on 2026-12-28 13:13 UTC, with BTC at 48,298 USD (Coinbase):
+
+| Venue | Smallest order | In coins' value | Source |
+|---|---|---|---|
+| Deribit, BTC settled | 0.1 BTC | 4,830 USD | [get_instruments](https://www.deribit.com/api/v2/public/get_instruments?currency=BTC&kind=option), `min_trade_amount` |
+| Deribit, USDC settled | 0.01 BTC | 483 USD | [get_instruments](https://www.deribit.com/api/v2/public/get_instruments?currency=USDC&kind=option), `min_trade_amount` |
+| Binance | 0.01 BTC | 483 USD | [exchangeInfo](https://eapi.binance.com/eapi/v1/exchangeInfo), `minQty` |
+| Bybit | 0.01 BTC | 483 USD | [instruments-info](https://api.bybit.com/v5/market/instruments-info?category=option&baseCoin=BTC), `minOrderQty` |
+| OKX | 0.01 BTC | 483 USD | [instruments](https://www.okx.com/api/v5/public/instruments?instType=OPTION&instFamily=BTC-USD), `minSz` times `ctMult` |
+
+A put settled here covered 22,107 sats, 45 times less than 0.01 BTC, with no exchange account: put 28 in the ladder below.
+
 ## The payment, then the payout
 
 1. **The writer locks USDC.** They name an amount of BTC, a strike, a premium, an expiry block and their own Bitcoin address.
