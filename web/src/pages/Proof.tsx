@@ -1,41 +1,70 @@
+import { Cell, DataRow, DataTable, Head, PageHead, SectionHead, Status } from '../components/site.tsx';
 import { DEPLOYMENT } from '../deployment.ts';
 import { contractCode, explain } from '../lib/errors.ts';
 import { TxLink } from '../ui.tsx';
 import { Showcase } from './Showcase.tsx';
 
+const name = (s: string) => s[0].toUpperCase() + s.slice(1);
+
 export function Proof() {
   const steps = DEPLOYMENT?.steps ?? [];
   return (
     <>
-      <div className="lead">
-        <h1>What it paid, and what it refused</h1>
-        <p>One recorded run on Stellar testnet against real Bitcoin mainnet blocks.</p>
+      <PageHead title="What it paid, and what it refused">One recorded run on Stellar testnet against real Bitcoin mainnet blocks.</PageHead>
+      <div className="mt-12">
+        <Showcase />
       </div>
-      <Showcase />
-      <section className="refusals" aria-labelledby="refused-h">
-        <h2 id="refused-h">Refused by the contract</h2>
-        <ul>
+      <section className="mt-20" aria-labelledby="refused-h">
+        <SectionHead id="refused-h" title="Refused by the contract">
+          Each bad call below was sent to the contract and turned away.
+        </SectionHead>
+        <DataTable
+          head={
+            <>
+              <Head>Call</Head>
+              <Head>Result</Head>
+              <Head>Why</Head>
+            </>
+          }
+        >
           {steps
             .filter((s) => s.refused)
             .map((s) => (
-              <li key={s.step}>
-                <h3>{s.step[0].toUpperCase() + s.step.slice(1)}</h3>
-                <p>{contractCode(s.refused) !== null ? explain(s.refused) : s.refused}</p>
-              </li>
+              <DataRow key={s.step} className="md:h-auto">
+                <Cell wide className="font-medium whitespace-normal md:w-[28%] md:align-top md:py-5">
+                  {name(s.step)}
+                </Cell>
+                <Cell label="Result" className="md:align-top md:py-5">
+                  <Status tone="good">Refused</Status>
+                </Cell>
+                <Cell wide className="text-muted-foreground whitespace-normal md:py-5">
+                  {contractCode(s.refused) !== null ? explain(s.refused) : s.refused}
+                </Cell>
+              </DataRow>
             ))}
-        </ul>
+        </DataTable>
       </section>
-      <section className="plate" aria-labelledby="ledger-h">
-        <h2 id="ledger-h">Every transaction of the run</h2>
-        <ul className="plainlist">
+      <section className="mt-20" aria-labelledby="ledger-h">
+        <SectionHead id="ledger-h" title="Every transaction of the run" />
+        <DataTable
+          head={
+            <>
+              <Head>Step</Head>
+              <Head num>Transaction</Head>
+            </>
+          }
+        >
           {steps
             .filter((s) => s.hash)
             .map((s) => (
-              <li key={s.hash}>
-                {s.step[0].toUpperCase() + s.step.slice(1)} <TxLink hash={s.hash!} />
-              </li>
+              <DataRow key={s.hash} className="md:h-14">
+                <Cell>{name(s.step)}</Cell>
+                <Cell num>
+                  <TxLink hash={s.hash!} />
+                </Cell>
+              </DataRow>
             ))}
-        </ul>
+        </DataTable>
       </section>
     </>
   );

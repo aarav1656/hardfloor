@@ -1,22 +1,29 @@
 import type { ReactNode } from 'react';
+import { Info } from 'lucide-react';
+import { Notice, Out } from './components/site.tsx';
 import { EXPLORER } from './config.ts';
 import { usd } from './lib/floor.ts';
 import type { Price } from './lib/price.ts';
 
 export const TxLink = ({ hash, children }: { hash: string; children?: ReactNode }) => (
-  <a className="mono" href={`${EXPLORER}/tx/${hash}`} target="_blank" rel="noreferrer">
+  <Out href={`${EXPLORER}/tx/${hash}`} className="font-mono text-[13px]">
     {children ?? `tx ${hash.slice(0, 10)}`}
-  </a>
+  </Out>
 );
 
 export const short = (a: string) => `${a.slice(0, 5)}...${a.slice(-5)}`;
 
-export const TestOnly = () => <p className="testonly">Do not send real bitcoin. The payout is test USDC with no value.</p>;
+export const TestOnly = () => (
+  <p className="flex items-start gap-2 text-sm leading-5">
+    <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+    Do not send real bitcoin. The payout is test USDC with no value.
+  </p>
+);
 
 export const refPrice = (p: Price | null) => (p ? `Reference price ${usd(p.usd)} (${p.source})` : 'Reading the reference price');
 
 /** Once per page that shows a price next to a put. */
-export const PriceNote = () => <p className="fine">The reference price is only for reading a floor. The contract never sees a price: no call takes one.</p>;
+export const PriceNote = () => <p className="text-sm text-muted-foreground">The reference price is only for reading a floor. The contract never sees a price: no call takes one.</p>;
 
 export const OneAddress = () => (
   <p>
@@ -36,17 +43,17 @@ export const ProofWindow = () => (
 export function Source({ at, live, error, changed = [] }: { at?: string; live: boolean; error: string; changed?: (bigint | string)[] }) {
   if (error)
     return (
-      <p className="failure" role="alert">
+      <Notice tone="warn" role="alert">
         Live read failed: {at ? `showing the values recorded ${at}` : 'no recorded values to show'}. ({error})
-      </p>
+      </Notice>
     );
   if (changed.length)
     return (
-      <p className="failure" role="alert">
+      <Notice tone="warn" role="alert">
         The contract differs from the record of {at} ({changed.map(String).join(', ')}). Showing the contract.
-      </p>
+      </Notice>
     );
-  return <p className="fine">{live ? 'Read from testnet.' : at ? `Recorded ${at}. Reading testnet...` : 'Reading testnet...'}</p>;
+  return <p className="text-sm text-muted-foreground">{live ? 'Read from testnet.' : at ? `Recorded ${at}. Reading testnet...` : 'Reading testnet...'}</p>;
 }
 
 export { words as errorText } from './lib/errors.ts';

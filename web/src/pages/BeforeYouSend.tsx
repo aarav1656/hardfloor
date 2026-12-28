@@ -1,38 +1,29 @@
+import { Notice, PageHead } from '../components/site.tsx';
 import { OneAddress, ProofWindow, TestOnly } from '../ui.tsx';
 
 export function BeforeYouSend() {
   return (
     <>
-      <div className="lead">
-        <h1>A late payment is lost</h1>
-        <p>A Bitcoin payment cannot be undone. Read these rules before any coins leave your wallet.</p>
+      <PageHead title="A late payment is lost">A Bitcoin payment cannot be undone. Read these rules before any coins leave your wallet.</PageHead>
+      <div className="mt-8 grid gap-6">
+        <TestOnly />
+        <Notice tone="warn">
+          <p className="text-lg font-medium">Be mined by the last block</p>
+          <p className="text-muted-foreground">A payment mined after the put’s last block is yours to lose: the writer gets the coins and you get nothing. Set a high fee and leave time.</p>
+        </Notice>
       </div>
-      <TestOnly />
-      <dl className="rules">
-        <div className="hard">
-          <dt>Be mined by the last block</dt>
-          <dd>A payment mined after the put’s last block is yours to lose: the writer gets the coins and you get nothing. Set a high fee and leave time.</dd>
-        </div>
-        <div>
-          <dt>Pay from your own wallet</dt>
-          <dd>A large batch, such as an exchange withdrawal over 120 KB, can never be proven.</dd>
-        </div>
-        <div>
-          <dt>Pay the whole size in one output</dt>
-          <dd>One sat short is refused. The dollars arrive only after the payment is in a block and proven.</dd>
-        </div>
-        <div>
-          <dt>Prove it soon</dt>
-          <dd>
-            <ProofWindow />
-          </dd>
-        </div>
-        <div>
-          <dt>One address for every put</dt>
-          <dd>
-            <OneAddress />
-          </dd>
-        </div>
+      <dl className="mt-10 border-t">
+        {[
+          ['Pay from your own wallet', <p key="a">A large batch, such as an exchange withdrawal over 120 KB, can never be proven.</p>],
+          ['Pay the whole size in one output', <p key="b">One sat short is refused. The dollars arrive only after the payment is in a block and proven.</p>],
+          ['Prove it soon', <ProofWindow key="c" />],
+          ['One address for every put', <OneAddress key="d" />],
+        ].map(([title, body]) => (
+          <div key={String(title)} className="grid gap-x-12 gap-y-2 border-b py-7 md:grid-cols-[340px_1fr]">
+            <dt className="text-[19px] leading-7 font-medium">{title}</dt>
+            <dd className="max-w-[62ch] text-[17px] leading-7 text-muted-foreground">{body}</dd>
+          </div>
+        ))}
       </dl>
     </>
   );

@@ -1,4 +1,4 @@
-import '@fontsource-variable/archivo/wdth.css';
+import '@fontsource-variable/inter';
 import '@fontsource/jetbrains-mono/latin-400.css';
 import './styles.css';
 import { createRoot } from 'react-dom/client';

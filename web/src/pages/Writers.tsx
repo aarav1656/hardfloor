@@ -9,6 +9,8 @@ import { toHex } from '../lib/btc.ts';
 import { floorUsd, usd } from '../lib/floor.ts';
 import { type Put, STATUS, addr, listPuts, money } from '../lib/puts.ts';
 import { differs, fromHex } from '../lib/recorded.ts';
+import { Button } from '@/components/ui/button';
+import { Notice, Out, PageHead, Row, SectionHead, Status, Cell, DataRow, DataTable, Head } from '../components/site.tsx';
 import { Link } from '../router.tsx';
 import { NOT_DEPLOYED, Source, TestOnly, TxLink, errorText, short } from '../ui.tsx';
 
@@ -27,36 +29,11 @@ type Live = { owner: Uint8Array; mandate: Mandate | null; usdc: bigint | null; p
 /** One square per byte, 32 to a row: the key as the contract holds it. */
 function KeyBytes({ bytes, label }: { bytes: Uint8Array; label: string }) {
   return (
-    <svg className="keybytes" viewBox={`0 0 32 ${Math.ceil(bytes.length / 32)}`} role="img" aria-label={label} shapeRendering="crispEdges">
+    <svg className="mt-4 w-full max-w-[320px] fill-brand" viewBox={`0 0 32 ${Math.ceil(bytes.length / 32)}`} role="img" aria-label={label} shapeRendering="crispEdges">
       {Array.from(bytes, (v, i) => (
         <rect key={i} x={i % 32} y={Math.floor(i / 32)} width="1" height="1" fillOpacity={0.12 + (v / 255) * 0.88} />
       ))}
     </svg>
-  );
-}
-
-/** One put of a ladder: a floor as long as its term. */
-function Rung({ p, from, to, paidBy }: { p: Put; from: number; to: number; paidBy?: { txid: string; height: number } }) {
-  return (
-    <li>
-      <p>
-        <strong>{usd(floorUsd(p.strike, p.sats))}</strong> until block {p.expiry_height.toLocaleString('en-US')} <span className="chip">{STATUS[p.status]}</span>
-      </p>
-      <div className="floor" aria-hidden="true" style={{ width: `${((p.expiry_height - from) / (to - from)) * 100}%` }} />
-      <p>
-        Put {String(p.id)}: {p.sats.toLocaleString('en-US')} sats, {money(p.strike)} locked, premium {money(p.premium)}.
-        {paidBy && (
-          <>
-            {' '}
-            Settled by{' '}
-            <a href={`https://mempool.space/tx/${paidBy.txid}`} target="_blank" rel="noreferrer">
-              {short(paidBy.txid)}
-            </a>{' '}
-            in Bitcoin block {paidBy.height.toLocaleString('en-US')}.
-          </>
-        )}
-      </p>
-    </li>
   );
 }
 
@@ -92,8 +69,8 @@ export function Writers() {
     );
   }, [d, w]);
 
-  if (!d) return <p className="failure">{NOT_DEPLOYED}</p>;
-  if (!w) return <p className="failure">This build's deployment file has no writer account yet.</p>;
+  if (!d) return <Notice tone="bad">{NOT_DEPLOYED}</Notice>;
+  if (!w) return <Notice tone="bad">This build's deployment file has no writer account yet.</Notice>;
 
   const recorded = recordedAccount(w.id);
   const live = read ?? recorded;
@@ -117,22 +94,30 @@ export function Writers() {
     .sort((a, b) => floorUsd(b.strike, b.sats) - floorUsd(a.strike, a.sats) || Number(a.id - b.id));
   const last = Math.max(...ladder.map((p) => p.expiry_height));
 
+  const Can = ({ items }: { items: string[] }) => (
+    <ul className="mt-3 grid gap-2">
+      {items.map((t) => (
+        <li key={t} className="flex gap-3 text-[15px] leading-6">
+          <span aria-hidden="true" className="mt-2.5 size-1 shrink-0 rounded-full bg-muted-foreground" />
+          {t}
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <>
-      <div className="lead">
-        <h1>Lock the money with one key. Work with another.</h1>
-        <p>
-        A writer account is a contract. Its owner key moves the USDC. Its delegate key may only offer puts on terms the owner signed, so a
-        working key can live on a server without holding the money.
-        </p>
+      <PageHead title="Lock the money with one key. Work with another.">
+        A writer account is a contract. Its owner key moves the USDC. Its delegate key may only offer puts on terms the owner signed, so a working
+        key can live on a server without holding the money.
+      </PageHead>
+      <div className="mt-6">
+        <Source at={RECORDED?.at} live={!!read} error={error} changed={changed} />
       </div>
-
-      <Source at={RECORDED?.at} live={!!read} error={error} changed={changed} />
-      <div className="keys">
-        <section className="key" aria-labelledby="owner-key">
-          <h2 id="owner-key">Owner key</h2>
+      <div className="mt-8 grid divide-y rounded-2xl border bg-card md:grid-cols-2 md:divide-x md:divide-y-0">
+        <section className="p-6 sm:p-8" aria-labelledby="owner-key">
+          <h2 id="owner-key" className="text-xl font-medium tracking-[-0.01em]">Owner key</h2>
           {live && <KeyBytes bytes={live.owner} label={`The owner key, ${live.owner.length.toLocaleString('en-US')} bytes, one square per byte`} />}
-          <p className="mono">
+          <p className="mt-4 font-mono text-[13px] leading-5 text-muted-foreground break-all">
             ML-DSA-65, a post-quantum signature
             {live && (
               <>
@@ -141,118 +126,174 @@ export function Writers() {
               </>
             )}
           </p>
-          <h3>Can do anything</h3>
-          <ul>
-            <li>Move the USDC</li>
-            <li>Write and replace the mandate</li>
-            <li>End the mandate at once, with any older one still on its way</li>
-            <li>Hand the account to a new key</li>
-          </ul>
+          <h3 className="mt-6 text-[15px] font-medium">Can do anything</h3>
+          <Can items={['Move the USDC', 'Write and replace the mandate', 'End the mandate at once, with any older one still on its way', 'Hand the account to a new key']} />
         </section>
-        <section className="key" aria-labelledby="delegate-key">
-          <h2 id="delegate-key">Delegate key</h2>
+        <section className="p-6 sm:p-8" aria-labelledby="delegate-key">
+          <h2 id="delegate-key" className="text-xl font-medium tracking-[-0.01em]">Delegate key</h2>
           {delegateKey && <KeyBytes bytes={delegateKey} label="The delegate key, 32 bytes, one square per byte" />}
-          <p className="mono">
+          <p className="mt-4 font-mono text-[13px] leading-5 text-muted-foreground break-all">
             {m ? m.delegate : w.delegate}
-            {delegateKey && <><br />32 bytes</>}
+            {delegateKey && (
+              <>
+                <br />
+                32 bytes
+              </>
+            )}
           </p>
-          <h3>Can do three things</h3>
-          <ul>
-            <li>Offer puts on the owner's terms, one or a whole ladder</li>
-            <li>Cancel any unsold offer of the account</li>
-            <li>Collect a credit</li>
-          </ul>
-          <p>Every other call is refused.</p>
+          <h3 className="mt-6 text-[15px] font-medium">Can do three things</h3>
+          <Can items={["Offer puts on the owner's terms, one or a whole ladder", 'Cancel any unsold offer of the account', 'Collect a credit']} />
+          <p className="mt-3 text-[15px] leading-6 text-muted-foreground">Every other call is refused.</p>
         </section>
       </div>
-      <p>
-        Someone who steals the delegate key can sell puts at the owner's own worst terms. They cannot send the USDC anywhere.
-      </p>
-      <h2>Rules for a writer</h2>
-      <ul className="points">
-        <li>List a Bitcoin address in one account only. The puts contract counts a payment once per writer, so one payment to an address shared by two accounts pays out twice.</li>
-        <li>Ending the mandate stops new offers. Offers already on sale stay on sale: cancel them first.</li>
-        <li>The mandate, its Bitcoin addresses and its limits are public.</li>
-        <li>If the owner key is lost, nobody can move the USDC that is in the account.</li>
-      </ul>
+      <div className="mt-4">
+        <Notice tone="warn">Someone who steals the delegate key can sell puts at the owner's own worst terms. They cannot send the USDC anywhere.</Notice>
+      </div>
 
-      <section className="card" aria-labelledby="account">
-        <h2 id="account">The account</h2>
+      <section className="mt-20" aria-labelledby="rules-h">
+        <SectionHead id="rules-h" title="Rules for a writer" />
+        <ul className="mt-6 divide-y rounded-2xl border bg-card">
+          {[
+            'List a Bitcoin address in one account only. The puts contract counts a payment once per writer, so one payment to an address shared by two accounts pays out twice.',
+            'Ending the mandate stops new offers. Offers already on sale stay on sale: cancel them first.',
+            'The mandate, its Bitcoin addresses and its limits are public.',
+            'If the owner key is lost, nobody can move the USDC that is in the account.',
+          ].map((t) => (
+            <li key={t} className="px-6 py-4 text-[16px] leading-6">
+              {t}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="mt-20" aria-labelledby="account">
+        <SectionHead id="account" title="The account" />
         {live && (
-          <dl className="facts">
-            <dt>Contract</dt>
-            <dd>
-              <a href={`${EXPLORER}/contract/${w.id}`} target="_blank" rel="noreferrer">
+          <dl className="mt-6 grid gap-3 rounded-2xl border bg-card p-6 sm:p-8">
+            <Row label="Contract">
+              <Out href={`${EXPLORER}/contract/${w.id}`} className="font-mono text-[13px] break-all">
                 {w.id}
-              </a>
-            </dd>
-            <dt>USDC in the account</dt>
-            <dd>{live.usdc === null ? 'no USDC trustline' : money(live.usdc)}</dd>
+              </Out>
+            </Row>
+            <Row label="USDC in the account">{live.usdc === null ? 'no USDC trustline' : money(live.usdc)}</Row>
             {m ? (
               <>
-                <dt>Highest price per bitcoin</dt>
-                <dd>{money(m.max_price)}</dd>
-                <dt>Lowest premium</dt>
-                <dd>{m.min_premium_bps / 100}% of the strike</dd>
-                <dt>Budget left</dt>
-                <dd>{money(m.budget)}</dd>
-                <dt>Addresses left</dt>
-                <dd>{m.scripts.length}, one put each</dd>
-                <dt>No offers after</dt>
-                <dd>{when(m.valid_until)}</dd>
-                <dt>Last expiry block</dt>
-                <dd>{m.last_expiry_height}</dd>
+                <Row label="Highest price per bitcoin">{money(m.max_price)}</Row>
+                <Row label="Lowest premium">{m.min_premium_bps / 100}% of the strike</Row>
+                <Row label="Budget left">{money(m.budget)}</Row>
+                <Row label="Addresses left">{m.scripts.length}, one put each</Row>
+                <Row label="No offers after">{when(m.valid_until)}</Row>
+                <Row label="Last expiry block">{m.last_expiry_height}</Row>
               </>
             ) : (
-              <>
-                <dt>Mandate</dt>
-                <dd>none: the delegate can do nothing</dd>
-              </>
+              <Row label="Mandate">none: the delegate can do nothing</Row>
             )}
           </dl>
         )}
       </section>
 
-      <section className="card" aria-labelledby="ladder">
-        <h2 id="ladder">Four floors, one signature</h2>
-        <p>
-          The delegate signed once and all four puts went on sale together. If one put breaks a term, none is written. Each has its own size,
-          floor, last block and Bitcoin address, its whole strike is locked, and only a payment to its own address settles it.
-        </p>
-        <ul className="ladder">
-          {ladder.map((p) => (
-            <Rung key={String(p.id)} p={p} from={w.price.block_height} to={last} paidBy={w.payments[w.puts.settled.indexOf(Number(p.id))]} />
-          ))}
-        </ul>
-        <p>The payments are strangers' real mainnet transactions, not the holders'. The length of a floor is its term in Bitcoin blocks.</p>
-        <TestOnly />
-        <p>
+      <section className="mt-20" aria-labelledby="ladder">
+        <SectionHead id="ladder" title="Four floors, one signature">
+          The delegate signed once and all four puts went on sale together. If one put breaks a term, none is written. Each has its own size, floor,
+          last block and Bitcoin address, its whole strike is locked, and only a payment to its own address settles it.
+        </SectionHead>
+        <div className="mt-6">
+          <DataTable
+            head={
+              <>
+                <Head>Floor and term</Head>
+                <Head>Put</Head>
+                <Head num>Locked</Head>
+                <Head num>Premium</Head>
+                <Head>Settled by</Head>
+              </>
+            }
+          >
+            {ladder.map((p) => {
+              const paidBy = w.payments[w.puts.settled.indexOf(Number(p.id))];
+              return (
+                <DataRow key={String(p.id)} className="md:h-[84px]">
+                  <Cell wide className="md:min-w-[260px]">
+                    <span className="font-medium">{usd(floorUsd(p.strike, p.sats))}</span>
+                    <span className="text-muted-foreground"> until block {p.expiry_height.toLocaleString('en-US')} </span>
+                    <Status tone="idle">{STATUS[p.status]}</Status>
+                    <span aria-hidden="true" className="mt-2 block h-1 rounded-full bg-brand/80" style={{ width: `${((p.expiry_height - w.price.block_height) / (last - w.price.block_height)) * 100}%` }} />
+                  </Cell>
+                  <Cell label="Put">
+                    Put {String(p.id)}: {p.sats.toLocaleString('en-US')} sats
+                  </Cell>
+                  <Cell label="Locked" num>{money(p.strike)}</Cell>
+                  <Cell label="Premium" num>{money(p.premium)}</Cell>
+                  <Cell label="Settled by" wide>
+                    {paidBy ? (
+                      <>
+                        <Out href={`https://mempool.space/tx/${paidBy.txid}`} className="font-mono text-[13px]">
+                          {short(paidBy.txid)}
+                        </Out>{' '}
+                        <span className="text-muted-foreground">in Bitcoin block {paidBy.height.toLocaleString('en-US')}</span>
+                      </>
+                    ) : (
+                      <span className="text-muted-foreground">Not settled</span>
+                    )}
+                  </Cell>
+                </DataRow>
+              );
+            })}
+          </DataTable>
+        </div>
+        <p className="mt-4 text-[15px] leading-6 text-muted-foreground">The payments are strangers' real mainnet transactions, not the holders'. The length of a floor is its term in Bitcoin blocks.</p>
+        <div className="mt-4">
+          <TestOnly />
+        </div>
+        <Button asChild variant="outline" className="mt-6">
           <Link to="/puts">All puts</Link>
-        </p>
+        </Button>
       </section>
 
-      <section className="card" aria-labelledby="refused">
-        <h2 id="refused">Refused calls</h2>
-        <ul className="plainlist">
-          {refused.map((s) => (
-            <li key={s.step}>
-              <strong>{s.step}</strong>
-              <br />
-              {contractCode(s.refused) !== null ? explain(s.refused) : `Refused by the signature check (${s.refused}).`}
-            </li>
-          ))}
-        </ul>
+      <section className="mt-20" aria-labelledby="refused">
+        <SectionHead id="refused" title="Refused calls" />
+        <div className="mt-6">
+          <DataTable
+            head={
+              <>
+                <Head>Call</Head>
+                <Head>Why</Head>
+              </>
+            }
+          >
+            {refused.map((s) => (
+              <DataRow key={s.step} className="md:h-auto">
+                <Cell wide className="font-medium md:w-[28%] md:align-top md:py-5">{s.step}</Cell>
+                <Cell wide className="text-muted-foreground whitespace-normal md:py-5">
+                  {contractCode(s.refused) !== null ? explain(s.refused) : `Refused by the signature check (${s.refused}).`}
+                </Cell>
+              </DataRow>
+            ))}
+          </DataTable>
+        </div>
       </section>
 
-      <section className="card" aria-labelledby="ledger">
-        <h2 id="ledger">On the ledger</h2>
-        <ul className="plainlist">
-          {ledger.map((s) => (
-            <li key={s.hash}>
-              {s.step} <TxLink hash={s.hash!} />
-            </li>
-          ))}
-        </ul>
+      <section className="mt-20" aria-labelledby="ledger">
+        <SectionHead id="ledger" title="On the ledger" />
+        <div className="mt-6">
+          <DataTable
+            head={
+              <>
+                <Head>Step</Head>
+                <Head num>Transaction</Head>
+              </>
+            }
+          >
+            {ledger.map((s) => (
+              <DataRow key={s.hash} className="md:h-14">
+                <Cell>{s.step}</Cell>
+                <Cell num>
+                  <TxLink hash={s.hash!} />
+                </Cell>
+              </DataRow>
+            ))}
+          </DataTable>
+        </div>
       </section>
     </>
   );

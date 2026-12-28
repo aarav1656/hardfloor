@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button';
+import { Out, PageHead, Row, Ticket } from '../components/site.tsx';
 import { Link } from '../router.tsx';
 
 // Each quote was read on its own page, each minimum from the venue's API, on 2026-12-28.
@@ -27,47 +29,46 @@ const SAID = [
 ];
 const DERIBIT = 'https://support.deribit.com/hc/en-us/articles/';
 
-
 export function Why() {
   return (
     <>
-      <div className="lead">
-        <h1>Dollar bills, bitcoin income</h1>
-        <p>Rent, power and wages are due in dollars. A floor fixes what your coins are worth on the day.</p>
-      </div>
-      <ul className="said">
+      <PageHead title="Dollar bills, bitcoin income">Rent, power and wages are due in dollars. A floor fixes what your coins are worth on the day.</PageHead>
+      <ul className="mt-12">
         {SAID.map((s) => (
-          <li key={s.url}>
-            <blockquote>{s.quote}</blockquote>
-            <a href={s.url} target="_blank" rel="noreferrer">
+          <li key={s.url} className="grid gap-x-12 gap-y-3 border-b py-8 first:border-t md:grid-cols-[1fr_280px]">
+            <blockquote className="text-[19px] leading-8">“{s.quote}”</blockquote>
+            <Out href={s.url} className="self-start text-[15px] leading-6 text-muted-foreground">
               {s.who}
-            </a>
+            </Out>
           </li>
         ))}
       </ul>
-      <section className="plate" aria-labelledby="small-h">
-        <h2 id="small-h">A put for 22,107 sats, with no exchange account</h2>
-      <p>
-        Deribit, a large bitcoin options venue, asks every client to{' '}
-        <a href={`${DERIBIT}25944516151965-Verify-as-Individual`} target="_blank" rel="noreferrer">
-          verify their identity before any deposit
-        </a>
-        ,{' '}
-        <a href={`${DERIBIT}25944547383453-Custody-Policy`} target="_blank" rel="noreferrer">
-          takes custody of margin
-        </a>{' '}
-        and{' '}
-        <a href={`${DERIBIT}25944487427741-Restricted-Jurisdictions`} target="_blank" rel="noreferrer">
-          is closed to residents of the United States, Canada and Japan
-        </a>
-        , among others. The smallest bitcoin option on Deribit, Binance, Bybit or OKX covers 0.01 BTC, about 483 USD of coins on
-        2026-12-28. A put settled here covered 22,107 sats, 45 times less, with no exchange account.
-      </p>
-        <p>
-          <Link className="btn" to="/puts">
-            See floors on sale
-          </Link>
-        </p>
+      <section className="mt-20 grid items-start gap-x-16 gap-y-10 lg:grid-cols-[1fr_400px]" aria-labelledby="small-h">
+        <div>
+          <h2 id="small-h" className="text-[28px] leading-[1.15] font-medium tracking-[-0.02em] sm:text-[34px]">
+            A put for 22,107 sats, with no exchange account
+          </h2>
+          <p className="mt-5 text-[17px] leading-7 text-muted-foreground">
+            Deribit, a large bitcoin options venue, asks every client to{' '}
+            <Out href={`${DERIBIT}25944516151965-Verify-as-Individual`}>verify their identity before any deposit</Out>,{' '}
+            <Out href={`${DERIBIT}25944547383453-Custody-Policy`}>takes custody of margin</Out> and{' '}
+            <Out href={`${DERIBIT}25944487427741-Restricted-Jurisdictions`}>is closed to residents of the United States, Canada and Japan</Out>, among
+            others. The smallest bitcoin option on Deribit, Binance, Bybit or OKX covers 0.01 BTC, about 483 USD of coins on 2026-12-28. A put settled
+            here covered 22,107 sats, 45 times less, with no exchange account.
+          </p>
+        </div>
+        <Ticket title="The smallest put, side by side">
+          <dl className="grid gap-2.5">
+            <Row label="Smallest option elsewhere">0.01 BTC, about 483 USD</Row>
+            <Row label="A put settled here">22,107 sats</Row>
+            <Row label="Smaller by" strong>
+              45 times
+            </Row>
+          </dl>
+          <Button asChild size="lg" variant="brand" className="mt-6 w-full">
+            <Link to="/puts">See floors on sale</Link>
+          </Button>
+        </Ticket>
       </section>
     </>
   );
