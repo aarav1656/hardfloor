@@ -305,75 +305,78 @@ function PutRow({ p, d, chain, signer, busy, act, price, now, relayHeaders }: { 
 
   return (
     <article className="put">
-      <h3>
-        Put {String(p.id)} <span className="chip">{status}</span>
-      </h3>
-      <p className="floorline">
-        <strong>Floor {usd(floorUsd(p.strike, p.sats))} per BTC</strong>
-        <span>{refPrice(price)}</span>
-      </p>
-      <p>
-        Right to sell {p.sats.toLocaleString('en-US')} sats for <strong>{money(p.strike)}</strong>, premium {money(p.premium)}.
-        {!live && ` Last block ${p.expiry_height}.`}
-        {status === 'Sold' && ` A payment needs ${p.conf} confirmations.`}
-      </p>
-      {live && (
-        <p>
-          <strong>
-            Last safe block {p.expiry_height}
-            {blocksLeft !== null && (blocksLeft > 0 ? ` (about ${duration(blocksLeft * 600)} from now)` : ' (already reached)')}.
-          </strong>{' '}
-          A payment mined after block {p.expiry_height} is lost.
+      <div>
+        <h3>
+          Put {String(p.id)} <span className="chip">{status}</span>
+        </h3>
+        <p className="floorline">
+          <strong>Floor {usd(floorUsd(p.strike, p.sats))} per BTC</strong>
+          <span>{refPrice(price)}</span>
         </p>
-      )}
-      <p className="mono">
-        {p.writer === d.writer_account?.id ? <Link to="/writers">writer account</Link> : <>writer {short(p.writer)}</>}
-        {p.holder && ` holder ${short(p.holder)}`}
-      </p>
-
-      <div className="row">
-        {status === 'Open' && me === p.writer && (
-          <button className="plain" disabled={busy} onClick={() => act(`Cancel put ${p.id}`, send('cancel', [u64(p.id)]))}>
-            Cancel and take back the strike
-          </button>
+        <p>
+          Right to sell {p.sats.toLocaleString('en-US')} sats for <strong>{money(p.strike)}</strong>, premium {money(p.premium)}.
+          {!live && ` Last block ${p.expiry_height}.`}
+          {status === 'Sold' && ` A payment needs ${p.conf} confirmations.`}
+        </p>
+        <p className="mono">
+          {p.writer === d.writer_account?.id ? <Link to="/writers">writer account</Link> : <>writer {short(p.writer)}</>}
+          {p.holder && ` holder ${short(p.holder)}`}
+        </p>
+      </div>
+      <div>
+        {live && (
+          <p>
+            <strong>
+              Last safe block {p.expiry_height}
+              {blocksLeft !== null && (blocksLeft > 0 ? ` (about ${duration(blocksLeft * 600)} from now)` : ' (already reached)')}.
+            </strong>{' '}
+            A payment mined after block {p.expiry_height} is lost.
+          </p>
         )}
-        {status === 'Open' && me !== p.writer && (
-          <>
-            <button
-              disabled={busy || !signer || buy.reasons.length > 0}
-              onClick={() => signer && act(`Buy put ${p.id}`, send('buy', [u64(p.id), addr(signer.address)]))}
-            >
-              Buy for {money(p.premium)}
+        <div className="row">
+          {status === 'Open' && me === p.writer && (
+            <button className="plain" disabled={busy} onClick={() => act(`Cancel put ${p.id}`, send('cancel', [u64(p.id)]))}>
+              Cancel and take back the strike
             </button>
-            {!signer && <span>Choose an account at the top of this page to buy.</span>}
-            {buy.reasons.map((r) => (
-              <span key={r} className="failure">
-                {r}
-              </span>
-            ))}
-            {buy.stale && (
-              <button disabled={busy} onClick={relayHeaders}>
-                Relay headers
+          )}
+          {status === 'Open' && me !== p.writer && (
+            <>
+              <button
+                disabled={busy || !signer || buy.reasons.length > 0}
+                onClick={() => signer && act(`Buy put ${p.id}`, send('buy', [u64(p.id), addr(signer.address)]))}
+              >
+                Buy for {money(p.premium)}
               </button>
-            )}
-          </>
-        )}
-        {status === 'Sold' && chain && chain.publicTip >= p.expiry_height + p.conf && !p.reclaim_at && (
-          <button className="plain" disabled={busy || !signer} onClick={() =>
-              act(`Start reclaim of put ${p.id}`, async (note) => {
-                await relay(signer!, d.headers.id, note);
-                return send('start_reclaim', [u64(p.id)])();
-              })
-            }
-          >
-            Start reclaim
-          </button>
-        )}
-        {status === 'Sold' && p.reclaim_at > 0n && (
-          <button className="plain" disabled={busy || !signer} onClick={() => act(`Reclaim put ${p.id}`, send('reclaim', [u64(p.id)]))}>
-            Reclaim after {new Date(Number(p.reclaim_at) * 1000).toLocaleString()}
-          </button>
-        )}
+              {!signer && <span>Choose an account above first.</span>}
+              {buy.reasons.map((r) => (
+                <span key={r} className="failure">
+                  {r}
+                </span>
+              ))}
+              {buy.stale && (
+                <button disabled={busy} onClick={relayHeaders}>
+                  Relay headers
+                </button>
+              )}
+            </>
+          )}
+          {status === 'Sold' && chain && chain.publicTip >= p.expiry_height + p.conf && !p.reclaim_at && (
+            <button className="plain" disabled={busy || !signer} onClick={() =>
+                act(`Start reclaim of put ${p.id}`, async (note) => {
+                  await relay(signer!, d.headers.id, note);
+                  return send('start_reclaim', [u64(p.id)])();
+                })
+              }
+            >
+              Start reclaim
+            </button>
+          )}
+          {status === 'Sold' && p.reclaim_at > 0n && (
+            <button className="plain" disabled={busy || !signer} onClick={() => act(`Reclaim put ${p.id}`, send('reclaim', [u64(p.id)]))}>
+              Reclaim after {new Date(Number(p.reclaim_at) * 1000).toLocaleString()}
+            </button>
+          )}
+        </div>
       </div>
 
       {status === 'Sold' && <PayPanel p={p} d={d} chain={chain} signer={signer} />}

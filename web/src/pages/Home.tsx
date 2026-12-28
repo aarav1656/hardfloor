@@ -18,7 +18,7 @@ export function Home() {
           A dollar floor <br />
           for your bitcoin.
         </h1>
-        <p>Pick a price now. If bitcoin falls below it, a Stellar contract still pays you that price in USDC.</p>
+        <p>Pay a small fee and pick a price. If bitcoin falls below it, send your coins and a Stellar contract pays you that price in digital dollars (USDC).</p>
         <p className="actions">
           <Link className="btn" to="/try">
             Run a whole put

@@ -84,7 +84,7 @@ main button:disabled { background: #cfd9d1; color: #55675d; cursor: not-allowed;
 .cash-word { font-size: 18px; fill: #bcd6c4; }
 .fall-copy { position: relative; padding-top: clamp(104px, 13svh, 140px); }
 .fall-copy h1 { font-size: clamp(38px, 6.5vw, 96px); line-height: 0.94; margin-bottom: 18px; }
-.fall-copy p { font-size: 20px; line-height: 1.4; max-width: 40ch; }
+.fall-copy p { font-size: 20px; line-height: 1.4; max-width: 62ch; }
 .fall-copy .btn.quiet { background: #fff; }
 .fall-read { padding: 26px 0 30px; }
 .fall-now { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 32px; }
@@ -207,15 +207,16 @@ main > h2 { margin-top: 56px; }
 .account .row { margin-bottom: 12px; }
 .account p:last-child { margin: 0; }
 .chip { display: inline-block; font: 600 14px/1.3 var(--sans); padding: 4px 9px; background: var(--ground); color: #eaf3ec; letter-spacing: 0; vertical-align: 3px; margin-left: 6px; }
-.put { background: var(--panel); padding: clamp(20px, 3vw, 36px); margin: 0 0 12px; }
+.put { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 20px clamp(24px, 5vw, 72px); background: var(--panel); padding: clamp(20px, 3vw, 36px); margin: 0 0 12px; }
+.put > :nth-child(n + 3) { grid-column: 1 / -1; }
 .put h3 { font-size: 17px; font-weight: 500; font-stretch: 100%; }
 .put p { margin-bottom: 8px; }
 .floorline { display: flex; flex-wrap: wrap; gap: 2px 20px; align-items: baseline; max-width: none; }
 .floorline strong { font-size: clamp(24px, 2.6vw, 34px); font-stretch: 112%; letter-spacing: -0.03em; line-height: 1.15; }
 .floorline span { color: var(--muted); }
-.put > .row { margin-top: 16px; }
-.put > .row:empty { display: none; }
-.put > .row .failure { padding: 10px 14px; }
+.put > div > .row { margin-top: 16px; }
+.put > div > .row:empty { display: none; }
+.put > div > .row .failure { padding: 10px 14px; }
 .pay { background: var(--page); padding: 20px; margin: 16px 0; }
 .pay ul { list-style: disc; padding-left: 20px; margin: 0 0 12px; }
 .address { font-weight: 600; }
@@ -261,6 +262,7 @@ form .row input { flex: 1 1 280px; width: auto; }
   .top nav a[aria-current] { box-shadow: none; }
 }
 @media (max-width: 860px) {
+  .put { grid-template-columns: minmax(0, 1fr); }
   .beats, .ask, .pair, .extra, .stations li, .checks, .receipt, .keys, .refusals ul, .rules > div, footer .wrap { grid-template-columns: minmax(0, 1fr); }
   .measured { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .beats li { min-height: 0; }

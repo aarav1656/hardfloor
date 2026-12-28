@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useBox } from '../lib/box.ts';
 import { usd } from '../lib/floor.ts';
 
 const HIGH = 60_000;
@@ -6,42 +7,32 @@ const LOW = 30_000;
 const START = 54_000;
 const REST = 38_000;
 
-const phone = matchMedia('(max-width: 640px)');
-const usePhone = () =>
-  useSyncExternalStore(
-    (l) => {
-      phone.addEventListener('change', l);
-      return () => phone.removeEventListener('change', l);
-    },
-    () => phone.matches,
-  );
-
 const dollars = (v: number) => v.toFixed(2);
 const whole = (v: number) => Math.round(v).toLocaleString('en-US');
 
 /** Bitcoin is a ball and the put is the ground. Under the floor the coin drops to the writer and the dollars land on the slab. */
 function Scene({ price, floor, sats, pays }: { price: number; floor: number; sats: number; pays: number }) {
-  const small = usePhone();
+  const { ref, small, margin, viewBox } = useBox();
   const under = price < floor;
   const ground = small ? 604 : 560;
   const x = small ? 846 : 1130;
   const r = small ? 44 : 66;
   const rise = small ? 170 : 300;
   const y = ground - r - (Math.max(0, price - floor) / (HIGH - floor)) * rise;
-  const fallen = ground + (small ? 62 : 14) + ((floor - Math.min(price, floor)) / (floor - LOW)) * (small ? 40 : 88);
+  const fallen = ground + (small ? 72 : 14) + ((floor - Math.min(price, floor)) / (floor - LOW)) * (small ? 26 : 88);
   const ringX = small ? 744 : 940;
-  const left = small ? 540 : 120;
+  const left = margin;
   const block = small ? 190 : 320;
   const tall = small ? 58 : 92;
   return (
-    <svg className="scene" viewBox="0 0 1440 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <rect y="-1200" width="1440" height={1200 + ground} fill="#e8efe9" />
-      <rect y={ground} width="1440" height={800 - ground} fill="#0f3b2c" />
+    <svg className="scene" ref={ref} viewBox={viewBox} aria-hidden="true">
+      <rect x="-3000" y="-1200" width="7440" height={1200 + ground} fill="#e8efe9" />
+      <rect x="-3000" y={ground} width="7440" height={800 - ground} fill="#0f3b2c" />
       <rect x={x - r - 8} y={ground} width={(r + 8) * 2} height={800 - ground} fill="#0a2a1f" />
-      <text x={left} y={ground + (small ? 82 : 142)} className="strike">
+      <text x={left} y={ground + (small ? 74 : 142)} className="strike">
         {whole(floor)}
       </text>
-      <text x={left} y={ground + (small ? 112 : 206)} className="under">
+      <text x={left} y={ground + (small ? 104 : 206)} className="under">
         {small ? 'your floor, in dollars' : 'dollars for each bitcoin, your floor'}
       </text>
       <g className="ring" style={{ transform: `translate(${ringX}px, ${fallen + r}px)`, opacity: under ? 1 : 0 }}>
