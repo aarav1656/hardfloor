@@ -2,6 +2,8 @@
 
 **Live on Stellar testnet: https://hardfloor.vercel.app/**
 
+![The Hardfloor home page: a 45,000 USD floor for 40,000 sats, its payoff chart, a fee of 0.67 USDC and a payout of 18.00 USDC](docs/home-1440.png)
+
 **Lock in a dollar floor for your bitcoin. If the price drops, send the coins to the writer's own Bitcoin address, and a Stellar contract pays you the strike in USDC.**
 
 Hardfloor is a put option on native BTC. The contract checks a real Bitcoin payment against Bitcoin's own proof of work. It reads no price feed, uses no bridge and never holds BTC.
@@ -14,7 +16,7 @@ git clone https://github.com/aarav1656/hardfloor && cd hardfloor && ops/demo.sh
 
 It plays the whole story on testnet with fresh accounts: deploy, lock the strike, buy, relay real mainnet headers, prove the payment, pay the holder. It takes about 5 minutes and no BTC. It uses Rust through rustup, Stellar CLI 30, Node 22 or newer, `jq`, `curl` and GNU `timeout`.
 
-**In the browser, with nothing to install:** open [Try it](https://hardfloor.vercel.app/try) and press one button.
+**In the browser, with nothing to install:** open [Try it](https://hardfloor.vercel.app/try) and press **Start the full run**.
 
 **The payment in the recorded run:** Bitcoin block **981,905**, txid [c3716032670717cfbe459e2093a3130d75c825431e1ec6b9f8a9db30510928ba](https://mempool.space/tx/c3716032670717cfbe459e2093a3130d75c825431e1ec6b9f8a9db30510928ba), 40,689 sats. It is a stranger's real mainnet transaction, not the holder's. It was already mined when the put was written, in a block the contract had not been given yet.
 
