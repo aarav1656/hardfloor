@@ -155,6 +155,7 @@ async function main() {
   }
 
   if (record.writer_account) await writerAccount(record.writer_account);
+  if (path === "deployments/testnet.json") recordedFigures();
 
   const config = view(record.puts.id, "config");
   check(config.cash === record.cash.sac && config.headers === headers, "puts uses testnet USDC and this header chain");
@@ -164,6 +165,24 @@ async function main() {
     "puts limits are as recorded",
     `min_conf ${config.min_conf}, cap ${config.max_open_strike}, challenge ${config.challenge_secs} s`,
   );
+}
+
+/** deployments/recorded.json is what the pages show before testnet answers: it has to say what the chain says. */
+function recordedFigures() {
+  console.log("\nfigures the app shows before testnet answers");
+  const rec = JSON.parse(readFileSync(new URL("deployments/recorded.json", root)));
+  check(rec.puts_id === record.puts.id && rec.puts.length > 0, "they are of the recorded put contract", `${rec.puts.length} puts at ${rec.at}`);
+  const count = Number(view(record.puts.id, "count"));
+  const now = [];
+  for (let start = 1; start <= count; start += 20) now.push(...view(record.puts.id, "puts", "--start", String(start), "--limit", "20"));
+  const terms = (p) => [p.writer, p.sats, p.strike, p.premium, p.expiry_height, p.btc_script].join();
+  const wrong = rec.puts.filter((r) => {
+    const p = now.find((x) => String(x.id) === String(r.id));
+    return !p || terms(p) !== terms(r) || (r.status >= 2 && p.status !== r.status);
+  });
+  check(wrong.length === 0, "every recorded put is as the contract holds it", wrong.map((p) => `put ${p.id}`).join(", "));
+  const w = record.writer_account;
+  if (w) check(rec.writer?.id === w.id && view(w.id, "owner") === rec.writer.owner, "the recorded owner key is the account's");
 }
 
 /** The put writer owned by an ML-DSA-65 key, with a delegate: who signed what, read from the ledger. */

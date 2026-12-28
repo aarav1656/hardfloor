@@ -32,6 +32,23 @@ export const ProofWindow = () => (
   </p>
 );
 
+/** Where the figures on screen come from: the record, the chain, or the record because the chain cannot be read. */
+export function Source({ at, live, error, changed = [] }: { at?: string; live: boolean; error: string; changed?: (bigint | string)[] }) {
+  if (error)
+    return (
+      <p className="failure" role="alert">
+        Live read failed: {at ? `showing the values recorded ${at}` : 'no recorded values to show'}. ({error})
+      </p>
+    );
+  if (changed.length)
+    return (
+      <p className="failure" role="alert">
+        The contract differs from the record of {at} ({changed.map(String).join(', ')}). Showing the contract.
+      </p>
+    );
+  return <p className="fine">{live ? 'Read from testnet.' : at ? `Recorded ${at}. Reading testnet...` : 'Reading testnet...'}</p>;
+}
+
 export const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 export const NOT_DEPLOYED = 'This build found no deployments/testnet.json, so there are no contract addresses to call.';

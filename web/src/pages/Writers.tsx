@@ -2,13 +2,14 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { StrKey } from '@stellar/stellar-sdk';
 import { useEffect, useState } from 'react';
 import { EXPLORER } from '../config.ts';
-import { DEPLOYMENT } from '../deployment.ts';
+import { DEPLOYMENT, RECORDED } from '../deployment.ts';
 import { view } from '../lib/chain.ts';
 import { contractCode, explain } from '../lib/errors.ts';
 import { toHex } from '../lib/btc.ts';
 import { floorUsd, usd } from '../lib/floor.ts';
 import { type Put, STATUS, addr, listPuts, money } from '../lib/puts.ts';
-import { NOT_DEPLOYED, TestOnly, TxLink, errorText, short } from '../ui.tsx';
+import { differs, fromHex } from '../lib/recorded.ts';
+import { NOT_DEPLOYED, Source, TestOnly, TxLink, errorText, short } from '../ui.tsx';
 
 type Mandate = {
   delegate: string;
@@ -60,10 +61,22 @@ function Rung({ p, from, to, paidBy }: { p: Put; from: number; to: number; paidB
 
 const when = (secs: bigint) => new Date(Number(secs) * 1000).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
 
+function recordedAccount(id: string): Live | null {
+  const r = RECORDED?.writer;
+  if (!RECORDED || r?.id !== id) return null;
+  const m = r.mandate;
+  return {
+    owner: fromHex(r.owner),
+    mandate: m && { ...m, scripts: m.scripts.map(fromHex), max_price: BigInt(m.max_price), budget: BigInt(m.budget), valid_until: BigInt(m.valid_until) },
+    usdc: BigInt(r.usdc),
+    puts: RECORDED.puts.filter((p) => p.writer === id),
+  };
+}
+
 export function Writers() {
   const d = DEPLOYMENT;
   const w = d?.writer_account;
-  const [live, setLive] = useState<Live | null>(null);
+  const [read, setLive] = useState<Live | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
     if (!d || !w) return;
@@ -80,6 +93,17 @@ export function Writers() {
 
   if (!d) return <p className="failure">{NOT_DEPLOYED}</p>;
   if (!w) return <p className="failure">This build's deployment file has no writer account yet.</p>;
+
+  const recorded = recordedAccount(w.id);
+  const live = read ?? recorded;
+  // a new owner key, or a recorded put told differently; a spent budget or a sold put is not a difference
+  const changed =
+    read && recorded
+      ? [
+          ...(toHex(read.owner) === toHex(recorded.owner) ? [] : ['the owner key']),
+          ...differs(recorded.puts, read.puts).map((id) => `put ${id}`),
+        ]
+      : [];
 
   const m = live?.mandate;
   const delegateKey = m && StrKey.isValidEd25519PublicKey(m.delegate) ? StrKey.decodeEd25519PublicKey(m.delegate) : null;
@@ -100,15 +124,12 @@ export function Writers() {
         working key can live on a server without holding the money.
       </p>
 
+      <Source at={RECORDED?.at} live={!!read} error={error} changed={changed} />
       <div className="floor" aria-hidden="true" />
       <div className="keys">
         <section className="key" aria-labelledby="owner-key">
           <h2 id="owner-key">Owner key</h2>
-          {live ? (
-            <KeyBytes bytes={live.owner} label={`The owner key, ${live.owner.length.toLocaleString('en-US')} bytes, one square per byte`} />
-          ) : (
-            <p>Reading the contract...</p>
-          )}
+          {live && <KeyBytes bytes={live.owner} label={`The owner key, ${live.owner.length.toLocaleString('en-US')} bytes, one square per byte`} />}
           <p className="mono">
             ML-DSA-65, a post-quantum signature
             {live && (
@@ -155,8 +176,6 @@ export function Writers() {
 
       <section className="card" aria-labelledby="account">
         <h2 id="account">The account</h2>
-        {error && <p className="failure">{error}</p>}
-        {!live && !error && <p>Reading the contract...</p>}
         {live && (
           <dl className="facts">
             <dt>Contract</dt>
@@ -198,7 +217,6 @@ export function Writers() {
           The delegate signed once and all four puts went on sale together. If one put breaks a term, none is written. Each has its own size,
           floor, last block and Bitcoin address, its whole strike is locked, and only a payment to its own address settles it.
         </p>
-        {!live && !error && <p>Reading the contract...</p>}
         <ul className="ladder">
           {ladder.map((p) => (
             <Rung key={String(p.id)} p={p} from={w.price.block_height} to={last} paidBy={w.payments[w.puts.settled.indexOf(Number(p.id))]} />

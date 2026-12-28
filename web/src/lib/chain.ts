@@ -38,7 +38,9 @@ function previewTx(source: Account, op: xdr.Operation) {
 /** Read-only call, or a dry run that must succeed or be refused without moving anything. */
 export async function view<T>(contract: string, fn: string, args: xdr.ScVal[] = [], source?: string): Promise<T> {
   const account = new Account(source ?? Keypair.random().publicKey(), '0');
-  const sim = await previewTx(account, new Contract(contract).call(fn, ...args)).run;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error('Testnet RPC did not answer in 20 seconds.')), 20_000)));
+  const sim = await Promise.race([previewTx(account, new Contract(contract).call(fn, ...args)).run, late]).finally(() => clearTimeout(timer));
   if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
   return (sim.result ? scValToNative(sim.result.retval) : null) as T;
 }

@@ -267,6 +267,8 @@ record --arg payout "$PAYOUT" --argjson p "$(data '[.payments[] | {txid, height,
   '.demo = {payments: $p, payments_are: "real mainnet transactions by strangers, not by the demo holder",
     put_exercised: $a, payout_tx: $payout, put_left_sold: $b, drill_put_reclaimed: $d, price: $price, put_on_sale: $sale}'
 mv "$OUT" "$FINAL"
+# what the pages show before testnet answers
+if [ "$FINAL" = deployments/testnet.json ]; then node ops/snapshot.mjs; fi
 echo
 echo "done. record: $FINAL"
 echo "check it: node ops/verify.mjs $FINAL"

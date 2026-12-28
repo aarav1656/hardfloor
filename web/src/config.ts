@@ -1,4 +1,5 @@
 import { Networks } from '@stellar/stellar-sdk';
+import type { RawPut } from './lib/recorded.ts';
 
 export const PASSPHRASE = Networks.TESTNET;
 export const RPC_URL = 'https://soroban-testnet.stellar.org';
@@ -13,6 +14,28 @@ export type Measurements = {
   submit_24_across_retarget?: Measured;
   submit_144?: Measured;
   exercise?: Measured;
+};
+
+/** deployments/recorded.json, written by ops/snapshot.mjs */
+export type Snapshot = {
+  at: string;
+  puts_id: string;
+  headers_tip: { height: number; time: number };
+  puts: RawPut[];
+  writer?: {
+    id: string;
+    owner: string;
+    mandate: {
+      delegate: string;
+      scripts: string[];
+      max_price: string;
+      min_premium_bps: number;
+      budget: string;
+      valid_until: number;
+      last_expiry_height: number;
+    } | null;
+    usdc: string;
+  };
 };
 
 export type Deployment = {

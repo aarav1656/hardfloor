@@ -1,6 +1,6 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import type { Deployment } from '../config.ts';
-import { DEPLOYMENT } from '../deployment.ts';
+import { DEPLOYMENT, RECORDED } from '../deployment.ts';
 import { addressToScript, buildEvidence, displayHash, payingOutput, scriptToAddress } from '../lib/btc.ts';
 import { type Signer, invoke, trust, view } from '../lib/chain.ts';
 import { duration, floorUsd, nearMarket, usd } from '../lib/floor.ts';
@@ -9,10 +9,11 @@ import { type Price, useBtcPrice } from '../lib/price.ts';
 import {
   type Put, STATUS, addr, cashAsset, contractTip, exerciseArgs, getPut, i128, listPuts, money, relay, u32, u64, units, writeArgs,
 } from '../lib/puts.ts';
+import { differs } from '../lib/recorded.ts';
 import { assertUnused, blockHash, evidenceFor, tipHeight } from '../lib/sources.ts';
 import { relayAccount, savedAccount, throwawayAccount } from '../lib/throwaway.ts';
 import { connectWallet } from '../lib/wallet.ts';
-import { NOT_DEPLOYED, OneAddress, PriceNote, ProofWindow, TestOnly, TxLink, errorText, refPrice, short } from '../ui.tsx';
+import { NOT_DEPLOYED, OneAddress, PriceNote, ProofWindow, Source, TestOnly, TxLink, errorText, refPrice, short } from '../ui.tsx';
 
 type Chain = {
   contract: { height: number; hash: string; time: number };
@@ -60,10 +61,12 @@ function Desk({ d }: { d: Deployment }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [log, setLog] = useState<{ ok: boolean; text: string; hash?: string } | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
+  // the list and the headers are read apart, so one slow read does not hold back the other
+  const shown = puts ?? (RECORDED ? [...RECORDED.puts].reverse() : null);
 
   const refresh = useCallback(async () => {
     try {
-      const [p, c] = await Promise.all([listPuts(d.puts.id), readChain(d)]);
+      const [p, c] = await Promise.all([listPuts(d.puts.id).then((l) => (setPuts(l), l)), readChain(d)]);
       setPuts(p);
       setChain(c);
       setReadError(null);
@@ -158,7 +161,7 @@ function Desk({ d }: { d: Deployment }) {
         {!signer && <p>Connect a testnet wallet to write, buy or exercise. Reading and relaying headers need no wallet.</p>}
       </section>
 
-      <HeadersPanel d={d} chain={chain} now={now} busy={!!busy} signer={signer} relayHeaders={relayHeaders} />
+      <HeadersPanel d={d} chain={chain} now={now} busy={!!busy} signer={signer} relayHeaders={relayHeaders} error={readError ?? ''} />
 
       <div aria-live="polite">
         {busy && <p className="working">{busy}...</p>}
@@ -167,18 +170,17 @@ function Desk({ d }: { d: Deployment }) {
             {log.text} {log.hash && <TxLink hash={log.hash} />}
           </p>
         )}
-        {readError && <p className="failure">{readError}</p>}
       </div>
 
       <section className="card">
         <h2>All puts</h2>
-        {!puts && !readError && <p>Reading the contract...</p>}
-        {puts?.length === 0 && <p>No put has been written yet.</p>}
-        {puts?.filter(first).map(row)}
-        {puts?.some((p) => !first(p)) && (
+        <Source at={RECORDED?.at} live={!!puts} error={readError ?? ''} changed={puts && RECORDED ? differs(RECORDED.puts, puts).map((id) => `put ${id}`) : []} />
+        {shown?.length === 0 && <p>No put has been written yet.</p>}
+        {shown?.filter(first).map(row)}
+        {shown?.some((p) => !first(p)) && (
           <details>
-            <summary>Earlier puts ({puts.filter((p) => !first(p)).length})</summary>
-            {puts.filter((p) => !first(p)).map(row)}
+            <summary>Earlier puts ({shown.filter((p) => !first(p)).length})</summary>
+            {shown.filter((p) => !first(p)).map(row)}
           </details>
         )}
       </section>
@@ -188,12 +190,20 @@ function Desk({ d }: { d: Deployment }) {
   );
 }
 
-function HeadersPanel({ d, chain, now, busy, signer, relayHeaders }: { d: Deployment; chain: Chain | null; now: number; busy: boolean; signer: Signer | null; relayHeaders: () => void }) {
+function HeadersPanel({ d, chain, now, busy, signer, relayHeaders, error }: { d: Deployment; chain: Chain | null; now: number; busy: boolean; signer: Signer | null; relayHeaders: () => void; error: string }) {
   const fresh = chain && tipFreshness(now, chain.contract.time, d.puts.max_tip_age_secs);
   return (
     <section className="card" aria-labelledby="headers">
       <h2 id="headers">Bitcoin headers</h2>
-      {!chain && <p>Reading the contract...</p>}
+      <Source at={RECORDED?.at} live={!!chain} error={error} />
+      {!chain && RECORDED && (
+        <dl className="facts">
+          <dt>Block the contract holds</dt>
+          <dd>{RECORDED.tip.height}, as recorded</dd>
+          <dt>Oldest it accepts for a purchase</dt>
+          <dd>{duration(d.puts.max_tip_age_secs)}</dd>
+        </dl>
+      )}
       {chain && fresh && (
         <>
           <p className={fresh.stale ? 'failure' : 'success'}>{fresh.stale ? 'Stale: relay headers before buying' : 'Fresh: puts can be bought'}</p>
@@ -240,7 +250,7 @@ function PutRow({ p, d, chain, signer, busy, act, price, now, relayHeaders }: { 
         minExpiryBlocks: d.puts.min_expiry_blocks,
         contractTip: chain.contract,
       })
-    : { stale: false, reasons: ['Reading the contract headers.'] };
+    : { stale: false, reasons: ['Waiting for the contract headers.'] };
   const live = status === 'Open' || status === 'Sold';
   const blocksLeft = chain ? p.expiry_height - chain.publicTip : null;
   const [txid, setTxid] = useState('');

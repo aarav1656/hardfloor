@@ -320,4 +320,6 @@ const played = {
 const keepRecord = process.argv[2] === "--record";
 if (keepRecord) record.writer_account = played;
 writeFileSync(keepRecord ? file : new URL(".stellar/writer.json", root), JSON.stringify(keepRecord ? record : played, null, 2) + "\n");
+// what the pages show before testnet answers
+if (keepRecord) execFileSync("node", ["ops/snapshot.mjs"], { cwd: root, stdio: "inherit" });
 console.log(`\ndone: account ${account}, record in ${keepRecord ? "deployments/testnet.json" : ".stellar/writer.json"}`);

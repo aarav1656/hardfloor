@@ -4,21 +4,24 @@
  */
 import { useEffect, useState } from 'react';
 import { EXPLORER } from '../config.ts';
-import { DEPLOYMENT } from '../deployment.ts';
+import { DEPLOYMENT, RECORDED } from '../deployment.ts';
 import { floorUsd, usd } from '../lib/floor.ts';
 import { useBtcPrice } from '../lib/price.ts';
 import { type Put, getPut, money } from '../lib/puts.ts';
-import { NOT_DEPLOYED, TestOnly, errorText } from '../ui.tsx';
+import { differs } from '../lib/recorded.ts';
+import { NOT_DEPLOYED, Source, TestOnly, errorText } from '../ui.tsx';
 
 export function Showcase() {
   const d = DEPLOYMENT;
   const demo = d?.demo;
   const today = useBtcPrice();
-  const [put, setPut] = useState<Put | null>(null);
+  const [live, setLive] = useState<Put | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
-    if (d && demo) getPut(d.puts.id, BigInt(demo.put_exercised)).then(setPut, (err) => setError(errorText(err)));
+    if (d && demo) getPut(d.puts.id, BigInt(demo.put_exercised)).then(setLive, (err) => setError(errorText(err)));
   }, [d, demo]);
+  const recorded = RECORDED?.puts.find((p) => p.id === BigInt(demo?.put_exercised ?? -1));
+  const put = live ?? recorded;
 
   if (!d) return <p className="failure">{NOT_DEPLOYED}</p>;
   if (!demo?.payout_tx || !demo.price) return <p className="failure">This build's deployment file has no recorded run yet.</p>;
@@ -29,6 +32,7 @@ export function Showcase() {
     <figure className="receipt" aria-label="A put that was exercised">
       <div className="above">
         <p className="eyebrow">A real put, exercised on Stellar testnet with a Bitcoin mainnet payment</p>
+        <Source at={RECORDED?.at} live={!!live} error={error} changed={live && recorded ? differs([recorded], [live]).map((id) => `put ${id}`) : []} />
         <p className="big" aria-live="polite">
           {put ? usd(floorUsd(put.strike, put.sats)) : '······'}
         </p>
@@ -71,7 +75,6 @@ export function Showcase() {
           </p>
         )}
       </div>
-      {error && <p className="failure">{error}</p>}
     </figure>
   );
 }
