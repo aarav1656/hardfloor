@@ -1,6 +1,6 @@
 import { Cell, DataRow, DataTable, Head, PageHead, SectionHead, Status } from '../components/site.tsx';
 import { DEPLOYMENT } from '../deployment.ts';
-import { contractCode, explain } from '../lib/errors.ts';
+import { contractCode, reason } from '../lib/errors.ts';
 import { TxLink } from '../ui.tsx';
 import { Showcase } from './Showcase.tsx';
 
@@ -37,8 +37,9 @@ export function Proof() {
                 <Cell label="Result" className="md:align-top md:py-5">
                   <Status tone="good">Refused</Status>
                 </Cell>
-                <Cell wide className="text-muted-foreground whitespace-normal md:py-5">
-                  {contractCode(s.refused) !== null ? explain(s.refused) : s.refused}
+                <Cell wide className="text-muted-foreground whitespace-normal md:align-top md:py-5">
+                  {contractCode(s.refused) !== null ? reason(s.refused) : s.refused}
+                  {contractCode(s.refused) !== null && <span className="ml-2 font-mono text-[13px]">error {contractCode(s.refused)}</span>}
                 </Cell>
               </DataRow>
             ))}

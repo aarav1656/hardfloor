@@ -1,19 +1,18 @@
 /**
- * The recorded put, shown as what moved: bitcoin above the floor line, USDC below it.
+ * The recorded put, shown as what moved: bitcoin paid in, dollars paid out.
  * Ids and transactions come from deployments/testnet.json, the amounts from the contract.
  */
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Notice, Out, Row } from '../components/site.tsx';
 import { TokenMark } from '../components/Token.tsx';
-import { EXPLORER } from '../config.ts';
 import { DEPLOYMENT, RECORDED } from '../deployment.ts';
 import { floorUsd, usd } from '../lib/floor.ts';
 import { useBtcPrice } from '../lib/price.ts';
 import { type Put, getPut, money } from '../lib/puts.ts';
 import { differs } from '../lib/recorded.ts';
 import { Link } from '../router.tsx';
-import { NOT_DEPLOYED, Source, TestOnly, errorText } from '../ui.tsx';
+import { NOT_DEPLOYED, Source, TestOnly, TxLink, errorText } from '../ui.tsx';
 
 export function Showcase() {
   const d = DEPLOYMENT;
@@ -42,39 +41,40 @@ export function Showcase() {
       <div className="grid divide-y rounded-2xl border bg-card lg:grid-cols-2 lg:divide-x lg:divide-y-0">
         <div className="p-6 sm:p-8">
           <p className="flex items-center gap-2.5 text-[15px] text-muted-foreground">
-            <TokenMark code="BTC" className="size-6" /> Bitcoin, above the floor line
+            <TokenMark code="BTC" className="size-6" /> Bitcoin paid
           </p>
-          <p data-floor className="mt-4 text-[34px] leading-10 font-medium tracking-[-0.025em] tabular-nums" aria-live="polite">
-            {put ? usd(floorUsd(put.strike, put.sats)) : none}
-          </p>
+          <p className="mt-4 text-[34px] leading-10 font-medium tracking-[-0.025em] tabular-nums">{payment.value.toLocaleString('en-US')} sats</p>
           <p className="mt-1 text-[15px] leading-6 text-muted-foreground">
-            floor per bitcoin. Reference price when it was written: {usd(Number(demo.price.btc_usd))}
-            {today ? `. Reference price today: ${usd(today.usd)} (${today.source})` : ''}.
+            sent to the writer's address, in block {payment.height.toLocaleString('en-US')}. A stranger's real payment, standing in for the holder's.
           </p>
           <dl className="mt-6 grid gap-2.5 border-t pt-5">
-            <Row label="Size">{put ? `${put.sats.toLocaleString('en-US')} sats` : none}</Row>
-            <Row label="Premium paid">{put ? money(put.premium) : none}</Row>
+            <Row label="Floor per bitcoin">
+              <span data-floor aria-live="polite">
+                {put ? usd(floorUsd(put.strike, put.sats)) : none}
+              </span>
+            </Row>
+            <Row label="Size of the put">{put ? `${put.sats.toLocaleString('en-US')} sats` : none}</Row>
+            <Row label="Fee paid">{put ? money(put.premium) : none}</Row>
             <Row label="Bitcoin transaction">
-              <Out href={`https://mempool.space/tx/${payment.txid}`} className="font-mono text-[13px] break-all">
-                {payment.txid}
+              <Out href={`https://mempool.space/tx/${payment.txid}`} className="font-mono text-[13px]">
+                tx {payment.txid.slice(0, 10)}
               </Out>
             </Row>
           </dl>
           <p className="mt-3 text-[13px] leading-5 text-muted-foreground">
-            {payment.value.toLocaleString('en-US')} sats in block {payment.height.toLocaleString('en-US')}. A stranger's real payment, standing in for the holder's.
+            Reference price when it was written: {usd(Number(demo.price.btc_usd))}
+            {today ? `. Reference price today: ${usd(today.usd)} (${today.source})` : ''}.
           </p>
         </div>
         <div className="p-6 sm:p-8">
           <p className="flex items-center gap-2.5 text-[15px] text-muted-foreground">
-            <TokenMark code="USDC" className="size-6" /> USDC, below the floor line
+            <TokenMark code="USDC" className="size-6" /> Dollars paid out
           </p>
           <p className="mt-4 text-[34px] leading-10 font-medium tracking-[-0.025em] tabular-nums">{put ? money(put.strike) : none}</p>
-          <p className="mt-1 text-[15px] leading-6 text-muted-foreground">paid to the holder</p>
+          <p className="mt-1 text-[15px] leading-6 text-muted-foreground">in USDC, paid to the holder</p>
           <dl className="mt-6 grid gap-2.5 border-t pt-5">
             <Row label="USDC payout transaction">
-              <Out href={`${EXPLORER}/tx/${demo.payout_tx}`} className="font-mono text-[13px] break-all">
-                {demo.payout_tx}
-              </Out>
+              <TxLink hash={demo.payout_tx} />
             </Row>
           </dl>
           <div className="mt-5">

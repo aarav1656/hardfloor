@@ -46,7 +46,7 @@ drain_events()
 cdp("Emulation.setDeviceMetricsOverride", width=WIDTH, height=900, deviceScaleFactor=1, mobile=WIDTH < 500)
 cdp("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "reduce"}])
 cdp("Page.navigate", url=URL + "/")
-wait("/18\\.31005 USDC/.test(document.querySelector('main')?.innerText)")
+wait("/18\\.31 USDC/.test(document.querySelector('main')?.innerText)")
 check("home")
 
 for page, ready in (
@@ -65,7 +65,7 @@ for page, ready in (
     wait(ready)
     check(page.replace('/', '-'))
     if page == "try" and os.environ.get("E2E_RUN", "1") == "1":
-        js("[...document.querySelectorAll('main button')].find(b => b.textContent === 'Run the whole put').click()")
+        js("[...document.querySelectorAll('main button')].find(b => b.textContent === 'Start the full run').click()")
         wait("!!document.querySelector('[data-tone=good], [data-tone=bad]')", 900)
         outcome = js("document.querySelector('[data-tone=good], [data-tone=bad]').textContent")
         print(outcome)

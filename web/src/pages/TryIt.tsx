@@ -38,7 +38,7 @@ export function TryIt() {
   const current = notes.reduce((last, n, i) => (n.length ? i : last), -1);
   return (
     <>
-      <PageHead title="Run a whole put">One button, Stellar testnet, real Bitcoin mainnet blocks. You need no wallet and no bitcoin.</PageHead>
+      <PageHead title="Try a full run">One button, Stellar testnet, real Bitcoin mainnet blocks. You need no wallet and no bitcoin.</PageHead>
       <div className="mt-8 grid gap-4">
         <Notice tone="warn">
           <strong className="font-medium">The Bitcoin payment in this run is a stranger's real mainnet transaction, not yours.</strong> Its receiving
@@ -56,7 +56,7 @@ export function TryIt() {
                 <Row label="Takes">A few minutes</Row>
               </dl>
               <Button variant="brand" size="lg" className="w-full" onClick={run} disabled={!DEPLOYMENT || state === 'running'}>
-                {state === 'running' ? 'Running' : state === 'idle' ? 'Run the whole put' : 'Run again with new accounts'}
+                {state === 'running' ? 'Running' : state === 'idle' ? 'Start the full run' : 'Run again with new accounts'}
               </Button>
               <Button asChild variant="outline" size="lg" className="w-full">
                 <Link to="/proof">See a finished one</Link>

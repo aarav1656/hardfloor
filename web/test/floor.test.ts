@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { duration, floorUsd, nearMarket } from '../src/lib/floor.ts';
+import { money, money2 } from '../src/lib/puts.ts';
 
 test('floor per bitcoin and near market amounts', () => {
   // 19 USDC for 40,000 sats is a floor of 47,500 USD
@@ -9,6 +10,13 @@ test('floor per bitcoin and near market amounts', () => {
   assert.equal(strike, 190_100_000n);
   assert.equal(premium, 3_800_000n);
   assert.ok(floorUsd(strike, 40_000n) < 49_000 && floorUsd(strike, 40_000n) > 47_000);
+});
+
+test('tables show two decimals, the detail view every digit', () => {
+  assert.equal(money2(183_100_500n), '18.31 USDC');
+  assert.equal(money2(154_717_200n), '15.47 USDC');
+  assert.equal(money2(67_000_000n), '6.70 USDC');
+  assert.equal(money(183_100_500n), '18.31005 USDC');
 });
 
 test('spans read in the largest plain unit', () => {

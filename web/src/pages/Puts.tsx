@@ -7,7 +7,7 @@ import { duration, floorUsd, nearMarket, usd } from '../lib/floor.ts';
 import { addressGate, buyGate, tipFreshness } from '../lib/gate.ts';
 import { type Price, useBtcPrice } from '../lib/price.ts';
 import {
-  type Put, STATUS, addr, cashAsset, contractTip, exerciseArgs, getPut, i128, listPuts, money, relay, u32, u64, units, writeArgs,
+  type Put, STATUS, addr, cashAsset, contractTip, exerciseArgs, getPut, i128, listPuts, money, money2, relay, u32, u64, units, writeArgs,
 } from '../lib/puts.ts';
 import { differs } from '../lib/recorded.ts';
 import { assertUnused, blockHash, evidenceFor, tipHeight } from '../lib/sources.ts';
@@ -16,10 +16,10 @@ import { connectWallet } from '../lib/wallet.ts';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
 import { ChevronRight, TriangleAlert } from 'lucide-react';
-import { Notice, PageHead, Row, Ticket } from '../components/site.tsx';
+import { Figure, Notice, PageHead, Row, Ticket } from '../components/site.tsx';
 import { PutStatus, PutsTable } from '../components/PutsTable.tsx';
+import { PutsTabs } from '../components/PutsTabs.tsx';
 import { Link } from '../router.tsx';
 import { NOT_DEPLOYED, OneAddress, PriceNote, ProofWindow, Source, TestOnly, TxLink, errorText, refPrice, short } from '../ui.tsx';
 
@@ -62,21 +62,10 @@ function useNow() {
 
 const VIEWS = {
   list: ['Floors on sale', 'The full payout of each one is already locked in USDC. If you own one, show that you sent the bitcoin and get paid.'],
-  write: ['Write a put', 'Lock the strike in USDC. You are paid the premium when someone buys.'],
+  write: ['Write a put', 'Lock the strike in USDC. You are paid the fee when someone buys.'],
   headers: ['Bitcoin headers', 'The Bitcoin blocks the contract holds. Anyone can send it the next ones.'],
 };
 type View = keyof typeof VIEWS;
-
-const TABS: [View, string, string][] = [
-  ['list', 'Puts', '/puts'],
-  ['write', 'Write', '/puts/write'],
-  ['headers', 'Headers', '/puts/headers'],
-];
-const tabClass = (on: boolean) =>
-  cn(
-    'inline-flex h-11 items-center rounded-md px-4 text-[15px] text-muted-foreground transition-colors hover:text-foreground md:h-9',
-    on && 'bg-card text-foreground shadow-sm ring-1 ring-border',
-  );
 
 export function Puts({ view: tab }: { view: View }) {
   if (!DEPLOYMENT) {
@@ -185,20 +174,32 @@ function Desk({ d, tab }: { d: Deployment; tab: View }) {
     </Button>
   );
 
+  const onSale = shown?.filter((p) => STATUS[p.status] === 'Open');
+  const locked = shown?.filter((p) => STATUS[p.status] === 'Open' || STATUS[p.status] === 'Sold').reduce((sum, p) => sum + p.strike, 0n);
+  const btc = price && <Figure label="Bitcoin, reference price">{usd(price.usd)}</Figure>;
+  const figures =
+    tab === 'list' ? (
+      <>
+        {btc}
+        {onSale && <Figure label="Floors on sale">{onSale.length}</Figure>}
+        {locked !== undefined && <Figure label="USDC locked">{money2(locked)}</Figure>}
+        {chain && <Figure label="Latest Bitcoin block">{chain.publicTip.toLocaleString('en-US')}</Figure>}
+      </>
+    ) : tab === 'headers' ? (
+      <>
+        {chain && <Figure label="Block the contract holds">{chain.contract.height.toLocaleString('en-US')}</Figure>}
+        {chain && <Figure label="Its age">{duration(tipFreshness(now, chain.contract.time, d.puts.max_tip_age_secs).ageSecs)}</Figure>}
+      </>
+    ) : (
+      btc
+    );
   return (
     <>
-      <PageHead title={VIEWS[tab][0]}>{VIEWS[tab][1]}</PageHead>
+      <PageHead title={VIEWS[tab][0]} figures={figures}>
+        {VIEWS[tab][1]}
+      </PageHead>
       <div className="mt-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
-        <nav aria-label="Puts" className="flex flex-wrap items-center gap-1 rounded-lg bg-muted p-1">
-          {TABS.map(([key, label, to]) => (
-            <Link key={key} to={to} aria-current={tab === key ? 'page' : undefined} className={tabClass(tab === key)}>
-              {label}
-            </Link>
-          ))}
-          <Link to="/writers" className={tabClass(false)}>
-            Writer accounts
-          </Link>
-        </nav>
+        <PutsTabs tab={tab} />
         <section aria-labelledby="account-h" className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h2 id="account-h" className="sr-only">
             Account
@@ -388,7 +389,7 @@ function PutTicket({ p, d, chain, signer, busy, act, price, now, guest }: { pric
         <dl className="grid gap-2.5">
           <Row label="Right to sell">{p.sats.toLocaleString('en-US')} sats</Row>
           <Row label="For">{money(p.strike)}</Row>
-          <Row label="Premium">{money(p.premium)}</Row>
+          <Row label="Fee">{money(p.premium)}</Row>
           <Row label="Last block">{p.expiry_height.toLocaleString('en-US')}</Row>
           {status === 'Sold' && <Row label="Payment needs">{p.conf} confirmations</Row>}
           <Row label="Writer">{p.writer === d.writer_account?.id ? <Link to="/writers" className="underline underline-offset-4">writer account</Link> : <span className="font-mono text-[13px]">{short(p.writer)}</span>}</Row>
@@ -619,12 +620,12 @@ function WriteForm({ d, chain, signer, busy, act, price }: { price: Price | null
           <h2 className="sr-only">Terms</h2>
           {field('sats', 'Size in sats')}
           {field('strike', 'Strike in USDC', 'decimal')}
-          {field('premium', 'Premium in USDC', 'decimal')}
+          {field('premium', 'Fee in USDC', 'decimal')}
           {field('hours', 'Hours it stays on sale', 'decimal')}
           <div className="sm:col-span-2">{field('address', 'Your Bitcoin mainnet address', 'text')}</div>
           <div className="sm:col-span-2">{field('blocks', `Blocks until the last payment block (at least ${d.puts.min_expiry_blocks})`)}</div>
           <p className="text-[14px] leading-5 text-muted-foreground sm:col-span-2">
-            The strike and premium start from a suggestion made from the reference price. The numbers you type are what is locked.
+            The strike and fee start from a suggestion made from the reference price. The numbers you type are what is locked.
           </p>
         </div>
         <Ticket title="Your put">

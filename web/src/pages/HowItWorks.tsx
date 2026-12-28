@@ -9,28 +9,28 @@ const STEPS = [
     says: 'They deposit the full payout in USDC and name a Bitcoin address of their own.',
     you: 'Your bitcoin',
     contract: 'The full payout',
-    writer: 'Waits for a premium',
+    writer: 'Waits for a fee',
   },
   {
     name: 'You buy the floor',
-    says: 'You pay a premium in USDC. The payout stays locked for you until a stated Bitcoin block.',
+    says: 'You pay a fee in USDC. The payout stays locked for you until a stated Bitcoin block.',
     you: 'Your bitcoin, and a floor',
     contract: 'The full payout',
-    writer: 'Your premium',
+    writer: 'Your fee',
   },
   {
     name: 'Below the floor, you use it',
     says: 'Pay the bitcoin to the writer’s address, wait for 6 confirmations and hand the contract the proof.',
     you: 'The payout, in USDC',
     contract: 'Nothing of this put',
-    writer: 'Your bitcoin, and the premium',
+    writer: 'Your bitcoin, and the fee',
   },
 ];
 
-const mark = (v: string, btc = false) => (v.includes('payout') ? <TokenMark code="USDC" className="size-5" /> : btc && v.includes('bitcoin') ? <TokenMark code="BTC" className="size-5" /> : null);
+const mark = (v: string, btc = false) => (v.includes('payout') ? <TokenMark code="USDC" className="size-5 self-center" /> : btc && v.includes('bitcoin') ? <TokenMark code="BTC" className="size-5 self-center" /> : null);
 const Holds = ({ who, v, btc }: { who: string; v: string; btc?: boolean }) => (
   <Row label={who}>
-    <span className="inline-flex items-center gap-2">
+    <span className="inline-flex items-baseline gap-2">
       {mark(v, btc)}
       {v}
     </span>
@@ -38,9 +38,9 @@ const Holds = ({ who, v, btc }: { who: string; v: string; btc?: boolean }) => (
 );
 
 const MORE = [
-  ['If it never falls', <p key="a">Keep your coins. After the last block the writer takes the payout back and keeps the premium.</p>],
+  ['If it never falls', <p key="a">Keep your coins. After the last block the writer takes the payout back and keeps the fee.</p>],
   [
-    'If you do fall',
+    'If bitcoin does fall',
     <>
       <p>Everything depends on the payment being mined in time.</p>
       <Button asChild variant="link" className="mt-1 h-auto px-0">
@@ -51,7 +51,7 @@ const MORE = [
   [
     'If you write',
     <>
-      <p>You buy bitcoin at a price you like, or keep a premium for offering to.</p>
+      <p>You buy bitcoin at a price you like, or keep a fee for offering to.</p>
       <Button asChild variant="link" className="mt-1 h-auto px-0">
         <Link to="/puts/write">Write a put</Link>
       </Button>
@@ -81,7 +81,7 @@ export function HowItWorks() {
           </li>
         ))}
       </ol>
-      <section aria-label="More about puts" className="mt-4 border-t">
+      <section aria-label="More about puts" className="mt-16 border-t">
         {MORE.map(([title, body]) => (
           <div key={title} className="grid gap-x-12 gap-y-2 border-b py-8 text-[17px] leading-7 md:grid-cols-2">
             <h2 className="text-[22px] leading-8 font-medium tracking-[-0.015em]">{title}</h2>

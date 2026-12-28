@@ -4,13 +4,15 @@ import { useEffect, useState } from 'react';
 import { EXPLORER } from '../config.ts';
 import { DEPLOYMENT, RECORDED } from '../deployment.ts';
 import { view } from '../lib/chain.ts';
-import { contractCode, explain } from '../lib/errors.ts';
+import { contractCode, reason } from '../lib/errors.ts';
 import { toHex } from '../lib/btc.ts';
 import { floorUsd, usd } from '../lib/floor.ts';
-import { type Put, STATUS, addr, listPuts, money } from '../lib/puts.ts';
+import { type Put, addr, listPuts, money, money2 } from '../lib/puts.ts';
 import { differs, fromHex } from '../lib/recorded.ts';
 import { Button } from '@/components/ui/button';
-import { Notice, Out, PageHead, Row, SectionHead, Status, Cell, DataRow, DataTable, Head } from '../components/site.tsx';
+import { PutStatus } from '../components/PutsTable.tsx';
+import { PutsTabs } from '../components/PutsTabs.tsx';
+import { Cell, Figure, Notice, Out, PageHead, Row, SectionHead, DataRow, DataTable, Head } from '../components/site.tsx';
 import { Link } from '../router.tsx';
 import { NOT_DEPLOYED, Source, TestOnly, TxLink, errorText, short } from '../ui.tsx';
 
@@ -38,6 +40,7 @@ function KeyBytes({ bytes, label }: { bytes: Uint8Array; label: string }) {
   );
 }
 
+const name = (s: string) => s[0].toUpperCase() + s.slice(1);
 const when = (secs: bigint) => new Date(Number(secs) * 1000).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
 
 function recordedAccount(id: string): Live | null {
@@ -107,10 +110,24 @@ export function Writers() {
   );
   return (
     <>
-      <PageHead title="Lock the money with one key. Work with another.">
-        A writer account is a contract. Its owner key moves the USDC. Its delegate key may only offer puts on terms the owner signed, so a working
-        key can live on a server without holding the money.
+      <PageHead
+        title="Lock the money with one key. Work with another."
+        figures={
+          live && (
+            <>
+              <Figure label="USDC in the account">{live.usdc === null ? 'no trustline' : money2(live.usdc)}</Figure>
+              {m && <Figure label="Budget left">{money2(m.budget)}</Figure>}
+            </>
+          )
+        }
+      >
+        A writer account is a contract. Its owner key moves the USDC. Its delegate key may only offer puts on the terms of a mandate: the highest
+        price, the lowest fee, the Bitcoin addresses, the budget and the end date, all signed by the owner. A working key can live on a server
+        without holding the money.
       </PageHead>
+      <div className="mt-8">
+        <PutsTabs tab="writers" />
+      </div>
       <div className="mt-6">
         <Source at={RECORDED?.at} live={!!read} error={error} changed={changed} />
       </div>
@@ -143,7 +160,7 @@ export function Writers() {
             )}
           </p>
           <h3 className="mt-6 text-[15px] font-medium">Can do three things</h3>
-          <Can items={["Offer puts on the owner's terms, one or a whole ladder", 'Cancel any unsold offer of the account', 'Collect a credit']} />
+          <Can items={["Offer puts on the owner's terms, one at a time or as a ladder: several floors put on sale by one signature", 'Cancel any unsold offer of the account', 'Collect a credit']} />
           <p className="mt-3 text-[15px] leading-6 text-muted-foreground">Every other call is refused.</p>
         </section>
       </div>
@@ -180,7 +197,7 @@ export function Writers() {
             {m ? (
               <>
                 <Row label="Highest price per bitcoin">{money(m.max_price)}</Row>
-                <Row label="Lowest premium">{m.min_premium_bps / 100}% of the strike</Row>
+                <Row label="Lowest fee">{m.min_premium_bps / 100}% of the strike</Row>
                 <Row label="Budget left">{money(m.budget)}</Row>
                 <Row label="Addresses left">{m.scripts.length}, one put each</Row>
                 <Row label="No offers after">{when(m.valid_until)}</Row>
@@ -205,7 +222,7 @@ export function Writers() {
                 <Head>Floor and term</Head>
                 <Head>Put</Head>
                 <Head num>Locked</Head>
-                <Head num>Premium</Head>
+                <Head num>Fee</Head>
                 <Head>Settled by</Head>
               </>
             }
@@ -217,14 +234,14 @@ export function Writers() {
                   <Cell wide className="md:min-w-[260px]">
                     <span className="font-medium">{usd(floorUsd(p.strike, p.sats))}</span>
                     <span className="text-muted-foreground"> until block {p.expiry_height.toLocaleString('en-US')} </span>
-                    <Status tone="idle">{STATUS[p.status]}</Status>
+                    <PutStatus put={p} />
                     <span aria-hidden="true" className="mt-2 block h-1 rounded-full bg-brand/80" style={{ width: `${((p.expiry_height - w.price.block_height) / (last - w.price.block_height)) * 100}%` }} />
                   </Cell>
                   <Cell label="Put">
                     Put {String(p.id)}: {p.sats.toLocaleString('en-US')} sats
                   </Cell>
-                  <Cell label="Locked" num>{money(p.strike)}</Cell>
-                  <Cell label="Premium" num>{money(p.premium)}</Cell>
+                  <Cell label="Locked" num>{money2(p.strike)}</Cell>
+                  <Cell label="Fee" num>{money2(p.premium)}</Cell>
                   <Cell label="Settled by" wide>
                     {paidBy ? (
                       <>
@@ -264,9 +281,10 @@ export function Writers() {
           >
             {refused.map((s) => (
               <DataRow key={s.step} className="md:h-auto">
-                <Cell wide className="font-medium md:w-[28%] md:align-top md:py-5">{s.step}</Cell>
-                <Cell wide className="text-muted-foreground whitespace-normal md:py-5">
-                  {contractCode(s.refused) !== null ? explain(s.refused) : `Refused by the signature check (${s.refused}).`}
+                <Cell wide className="font-medium md:w-[28%] md:align-top md:py-5">{name(s.step)}</Cell>
+                <Cell wide className="text-muted-foreground whitespace-normal md:align-top md:py-5">
+                  {contractCode(s.refused) !== null ? reason(s.refused) : 'The signature check turned it away: the key that signed is not the owner\'s key.'}
+                  <span className="ml-2 font-mono text-[13px]">{contractCode(s.refused) !== null ? `error ${contractCode(s.refused)}` : s.refused}</span>
                 </Cell>
               </DataRow>
             ))}
@@ -287,7 +305,7 @@ export function Writers() {
           >
             {ledger.map((s) => (
               <DataRow key={s.hash} className="md:h-14">
-                <Cell>{s.step}</Cell>
+                <Cell>{name(s.step)}</Cell>
                 <Cell num>
                   <TxLink hash={s.hash!} />
                 </Cell>

@@ -51,6 +51,9 @@ export const money = (v: bigint) => {
   return `${(v / 10_000_000n).toLocaleString('en-US')}${frac ? '.' + frac : ''} USDC`;
 };
 
+/** Two decimals, for tables. The detail views use money(), which keeps every digit. */
+export const money2 = (v: bigint) => `${(Number(v) / 1e7).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDC`;
+
 export const contractTip = async (headers: string) => {
   const t = await view<Tip>(headers, 'tip');
   return { height: t.height, hash: displayHash(t.hash), time: Number(t.time) };

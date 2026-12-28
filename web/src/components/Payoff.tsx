@@ -4,16 +4,17 @@ import { Area, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, 
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { floorUsd, usd } from '../lib/floor.ts';
-import { type Put, STATUS, money } from '../lib/puts.ts';
+import { type Put, money } from '../lib/puts.ts';
 import { Link } from '../router.tsx';
-import { Row, Status } from './site.tsx';
+import { PutStatus } from './PutsTable.tsx';
+import { Row } from './site.tsx';
 
 const LOW = 30_000;
 const HIGH = 60_000;
 const k = (v: number) => `${v / 1000}k`;
 
 /** What one put is worth at every bitcoin price: flat under the floor, bitcoin's own line above it. */
-export function Payoff({ put, live }: { put: Put; live: boolean }) {
+export function Payoff({ put }: { put: Put }) {
   const [price, setPrice] = useState(38_000);
   const floor = floorUsd(put.strike, put.sats);
   const pays = Number(put.strike) / 1e7;
@@ -26,7 +27,7 @@ export function Payoff({ put, live }: { put: Put; live: boolean }) {
         <h2 className="text-[17px] font-medium tracking-[-0.01em]">
           {usd(floor)} floor <span className="text-muted-foreground">for {put.sats.toLocaleString('en-US')} sats</span>
         </h2>
-        <Status tone={STATUS[put.status] === 'Open' ? 'good' : 'idle'}>{STATUS[put.status] === 'Open' ? (live ? 'On sale, testnet' : 'Reading testnet') : STATUS[put.status]}</Status>
+        <PutStatus put={put} />
       </div>
       <div className="p-5 sm:p-6">
         <div className="flex flex-wrap gap-x-6 gap-y-1 text-[13px] text-muted-foreground">
@@ -39,7 +40,7 @@ export function Payoff({ put, live }: { put: Put; live: boolean }) {
         </div>
         <div className="mt-3 h-[220px]" role="img" aria-label={`Below ${usd(floor)} the value stays at ${pays.toFixed(2)} USDC. Above it, the value follows bitcoin.`}>
           <ResponsiveContainer>
-            <ComposedChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: -18 }}>
+            <ComposedChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: -18 }}>
               <defs>
                 <linearGradient id="held" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0" stopColor="var(--chart-1)" stopOpacity={0.22} />
@@ -48,7 +49,7 @@ export function Payoff({ put, live }: { put: Put; live: boolean }) {
               </defs>
               <CartesianGrid vertical={false} stroke="var(--border)" />
               <XAxis dataKey="p" type="number" domain={[LOW, HIGH]} ticks={[30_000, 40_000, 50_000, 60_000]} tickFormatter={k} axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} />
-              <YAxis domain={[10, 26]} ticks={[10, 15, 20, 25]} axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} />
+              <YAxis domain={[10, 26]} ticks={[10, 15, 20, 25]} label={{ value: 'USD', position: 'insideTopLeft', offset: 24, fill: 'var(--muted-foreground)', fontSize: 12 }} axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} />
               <Line dataKey="bare" stroke="var(--chart-2)" strokeWidth={1.75} strokeDasharray="5 5" dot={false} isAnimationActive={false} />
               <Area dataKey="held" stroke="var(--chart-1)" strokeWidth={2} fill="url(#held)" isAnimationActive={false} />
               <ReferenceLine x={price} stroke="var(--muted-foreground)" strokeDasharray="3 3" />
@@ -62,7 +63,7 @@ export function Payoff({ put, live }: { put: Put; live: boolean }) {
           </span>
           <strong className="font-medium tabular-nums">{usd(price)}</strong>
         </div>
-        <Slider aria-labelledby="say-l" className="mt-3" min={LOW} max={HIGH} step={500} value={[price]} onValueChange={([v]) => setPrice(v)} />
+        <Slider aria-labelledby="say-l" className="mt-3 ml-[42px] w-[calc(100%-58px)]" min={LOW} max={HIGH} step={500} value={[price]} onValueChange={([v]) => setPrice(v)} />
         <dl className="mt-6 grid gap-2.5 border-t pt-5">
           <Row label="Your coins sell for">{coins(price).toFixed(2)} USD</Row>
           <Row label="The fee, paid once">{money(put.premium)}</Row>
@@ -72,7 +73,7 @@ export function Payoff({ put, live }: { put: Put; live: boolean }) {
         </dl>
         <Button asChild size="lg" variant="brand" className="mt-6 w-full">
           <Link to="/puts">
-            See this floor on the desk <ArrowRight />
+            See this floor <ArrowRight />
           </Link>
         </Button>
       </div>

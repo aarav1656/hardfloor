@@ -1,11 +1,12 @@
 import { Fragment, type ReactNode } from 'react';
 import { TableCell, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/utils';
 import { duration, floorUsd, usd } from '../lib/floor.ts';
-import { type Put, STATUS, money } from '../lib/puts.ts';
+import { type Put, STATUS, money2 } from '../lib/puts.ts';
 import { Cell, DataRow, DataTable, Head, Status } from './site.tsx';
 import { TokenMark } from './Token.tsx';
 
-const LOOK = { Open: ['good', 'On sale'], Sold: ['warn', 'Bought'], Exercised: ['idle', 'Paid out'], Reclaimed: ['idle', 'Reclaimed'], Cancelled: ['idle', 'Cancelled'] } as const;
+const LOOK = { Open: ['good', 'On sale'], Sold: ['warn', 'Sold'], Exercised: ['idle', 'Paid out'], Reclaimed: ['idle', 'Reclaimed'], Cancelled: ['idle', 'Cancelled'] } as const;
 
 export const PutStatus = ({ put }: { put: Put }) => {
   const [tone, label] = LOOK[STATUS[put.status]];
@@ -13,7 +14,7 @@ export const PutStatus = ({ put }: { put: Put }) => {
 };
 
 /** Floors as an option chain: the live price sits as a line between the floors above it and below it. */
-export function PutsTable({ puts, price, tip, selected, action }: { puts: Put[]; price?: number | null; tip?: number | null; selected?: bigint | null; action: (p: Put) => ReactNode }) {
+export function PutsTable({ puts, price, tip, selected, action, phoneRows }: { puts: Put[]; price?: number | null; tip?: number | null; selected?: bigint | null; action: (p: Put) => ReactNode; phoneRows?: number }) {
   const at = price ? puts.findIndex((p) => floorUsd(p.strike, p.sats) < price) : -1;
   const line = price ? (at < 0 ? puts.length : at) : -1;
   return (
@@ -45,8 +46,8 @@ export function PutsTable({ puts, price, tip, selected, action }: { puts: Put[];
             </TableRow>
           )}
           {p && (
-            <DataRow data-put={String(p.id)} data-state={selected === p.id ? 'selected' : undefined}>
-              <Cell wide>
+            <DataRow data-put={String(p.id)} data-state={selected === p.id ? 'selected' : undefined} className={cn(phoneRows !== undefined && i >= phoneRows && 'max-md:hidden')}>
+              <Cell className="max-md:-order-2">
                 <span className="flex items-center gap-3">
                   <TokenMark code="BTC" className="size-8" />
                   <span>
@@ -59,10 +60,10 @@ export function PutsTable({ puts, price, tip, selected, action }: { puts: Put[];
                 {p.sats.toLocaleString('en-US')} sats
               </Cell>
               <Cell label="Pays you" num>
-                {money(p.strike)}
+                {money2(p.strike)}
               </Cell>
               <Cell label="Fee" num>
-                {money(p.premium)}
+                {money2(p.premium)}
               </Cell>
               <Cell label="Last block" num>
                 {p.expiry_height.toLocaleString('en-US')}
@@ -70,7 +71,7 @@ export function PutsTable({ puts, price, tip, selected, action }: { puts: Put[];
                   <span className="block text-[13px] text-muted-foreground">{p.expiry_height > tip ? `in about ${duration((p.expiry_height - tip) * 600)}` : 'reached'}</span>
                 )}
               </Cell>
-              <Cell label="Status">
+              <Cell className="max-md:-order-1 max-md:justify-self-end">
                 <PutStatus put={p} />
               </Cell>
               <Cell wide className="md:text-right">

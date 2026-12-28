@@ -147,8 +147,8 @@ export function App() {
             )}
           </nav>
         </Wrap>
-        <Wrap className="border-t py-6 text-sm text-muted-foreground">
-          Runs on Stellar testnet. Do not send real bitcoin. The payout is test USDC with no value.
+        <Wrap>
+          <div className="border-t py-6 text-sm text-muted-foreground">Runs on Stellar testnet. Do not send real bitcoin. The payout is test USDC with no value.</div>
         </Wrap>
       </footer>
     </>

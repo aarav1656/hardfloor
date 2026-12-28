@@ -126,7 +126,7 @@ export async function runDemo(d: Deployment, report: Report): Promise<Outcome> {
   const proof = await invoke(holder, puts.id, 'exercise', exerciseArgs(a, evidence, evidence.height));
   const [after, paid] = await Promise.all([balance(), view<Put>(puts.id, 'put', [u64(a)])]);
   if (after - before !== strike || STATUS[paid.status] !== 'Exercised') throw new Error('The holder was not paid the strike.');
-  report(7, { text: `Holder USDC went from ${money(before)} to ${money(after)}. Put ${a} is Exercised.`, tx: proof.hash });
+  report(7, { text: `Holder USDC went from ${money(before)} to ${money(after)}. Put ${a} is paid out.`, tx: proof.hash });
 
   report(8, { text: `Same proof again. ${await mustRefuse(puts.id, 'exercise', exerciseArgs(a, evidence, evidence.height), 107, holder.address)}` });
   const short = await evidenceFor(other.txid);

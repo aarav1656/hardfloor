@@ -53,9 +53,9 @@ export const Status = ({ tone, children }: { tone: keyof typeof TONES; children:
 );
 
 export const Out = ({ href, children, className }: { href: string; children: ReactNode; className?: string }) => (
-  <a href={href} target="_blank" rel="noreferrer" className={cn('inline-flex items-center gap-1 underline decoration-border underline-offset-4 hover:decoration-current', className)}>
+  <a href={href} target="_blank" rel="noreferrer" className={cn('underline decoration-border underline-offset-4 hover:decoration-current', className)}>
     {children}
-    <ArrowUpRight aria-hidden="true" className="size-3.5" />
+    <ArrowUpRight aria-hidden="true" className="ml-1 inline size-3.5 shrink-0 align-[-0.15em]" />
   </a>
 );
 
@@ -67,7 +67,7 @@ const NOTICES = {
   busy: ['bg-card', LoaderCircle, 'animate-spin text-muted-foreground motion-reduce:animate-none'],
 } as const;
 
-/** A message that must be seen: a warning, a failure, a result, or work in progress. */
+/** A message that must be seen: a warning, a failure, a result, or a step that is running. */
 export function Notice({ tone = 'idle', className, children, ...p }: { tone?: keyof typeof NOTICES } & ComponentProps<'div'>) {
   const [box, Icon, icon] = NOTICES[tone];
   return (

@@ -8,7 +8,8 @@ import { EXPLORER } from '../config.ts';
 import { DEPLOYMENT, RECORDED } from '../deployment.ts';
 import { usd } from '../lib/floor.ts';
 import { useBtcPrice } from '../lib/price.ts';
-import { STATUS, listPuts, money } from '../lib/puts.ts';
+import { STATUS, listPuts, money2 } from '../lib/puts.ts';
+import { tipHeight } from '../lib/sources.ts';
 import { Link } from '../router.tsx';
 
 /** Open puts first, then the newest settled ones. */
@@ -30,6 +31,10 @@ const CHECKS = ['The full payout is locked before you pay the fee', 'No bridge, 
 export function Home() {
   const { puts, live } = usePuts();
   const btc = useBtcPrice();
+  const [tip, setTip] = useState<number | null>(null);
+  useEffect(() => {
+    tipHeight().then(setTip, () => {});
+  }, []);
   const demo = DEPLOYMENT?.demo;
   const put = puts.find((p) => p.id === BigInt(demo?.put_exercised ?? -1));
   const sale = puts.find((p) => p.id === BigInt(demo?.put_on_sale?.id ?? -1));
@@ -59,7 +64,7 @@ export function Home() {
     {
       icon: CircleDollarSign,
       name: 'Dollars are paid',
-      value: money(put.strike),
+      value: money2(put.strike),
       says: `Put ${put.id} on Stellar testnet. Bitcoin was at ${usd(Number(demo.price.btc_usd))}, above the floor, so this run only shows that the contract pays.`,
       link: <Out href={`${EXPLORER}/tx/${demo.payout_tx}`}>Payout</Out>,
     },
@@ -76,7 +81,7 @@ export function Home() {
           <div className="mt-8 flex flex-wrap gap-3">
             <Button asChild size="lg">
               <Link to="/try">
-                Run a whole put <ArrowRight />
+                Try a full run <ArrowRight />
               </Link>
             </Button>
             <Button asChild size="lg" variant="outline">
@@ -92,7 +97,7 @@ export function Home() {
             ))}
           </ul>
         </div>
-        <Payoff put={sale} live={live} />
+        <Payoff put={sale} />
       </Wrap>
 
       <section className="border-t py-20 lg:py-24" aria-labelledby="floors-h">
@@ -102,6 +107,8 @@ export function Home() {
           </SectionHead>
           <PutsTable
             puts={rows}
+            tip={tip}
+            phoneRows={3}
             action={() => (
               <Button asChild size="sm" variant="secondary">
                 <Link to="/puts">Details</Link>
