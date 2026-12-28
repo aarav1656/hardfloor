@@ -43,7 +43,10 @@ async function mustRefuse(contract: string, fn: string, args: xdr.ScVal[], code:
   throw new Error(`${fn} was accepted but had to be refused with contract error ${code}.`);
 }
 
-export async function runDemo(d: Deployment, report: Report) {
+/** What the holder sent and got. `worth` is the price of the same coins at the reference price of the run. */
+export type Outcome = { sats: bigint; paid: bigint; premium: bigint; worth: number; tx: string };
+
+export async function runDemo(d: Deployment, report: Report): Promise<Outcome> {
   const writer = keypairSigner(Keypair.random().secret());
   const holder = keypairSigner(Keypair.random().secret());
 
@@ -129,4 +132,5 @@ export async function runDemo(d: Deployment, report: Report) {
   const short = await evidenceFor(other.txid);
   report(8, { text: `Payment one sat short of put ${b}. ${await mustRefuse(puts.id, 'exercise', exerciseArgs(b, short, short.height), 115, holder.address)}` });
   report(8, { text: `Writer reclaims put ${b} early. ${await mustRefuse(puts.id, 'start_reclaim', [u64(b)], 117, writer.address)}` });
+  return { sats: pay.sats, paid: strike, premium, worth: (Number(pay.sats) / 1e8) * price, tx: proof.hash };
 }

@@ -1,23 +1,29 @@
 import { useState } from 'react';
 import { DEPLOYMENT } from '../deployment.ts';
-import { type Note, STEPS, runDemo } from '../lib/demo.ts';
-import { NOT_DEPLOYED, PriceNote, TestOnly, TxLink, errorText } from '../ui.tsx';
+import { type Note, type Outcome, STEPS, runDemo } from '../lib/demo.ts';
+import { money } from '../lib/puts.ts';
+import { Link } from '../router.tsx';
+import { NOT_DEPLOYED, TestOnly, TxLink, errorText } from '../ui.tsx';
 
 export function TryIt() {
   const [notes, setNotes] = useState<Note[][]>([]);
   const [state, setState] = useState<'idle' | 'running' | 'done' | 'failed'>('idle');
   const [error, setError] = useState('');
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
 
   async function run() {
     setNotes([]);
+    setOutcome(null);
     setState('running');
     try {
-      await runDemo(DEPLOYMENT!, (step, note) =>
-        setNotes((all) => {
-          const next = STEPS.map((_, i) => all[i] ?? []);
-          next[step] = [...next[step], note];
-          return next;
-        }),
+      setOutcome(
+        await runDemo(DEPLOYMENT!, (step, note) =>
+          setNotes((all) => {
+            const next = STEPS.map((_, i) => all[i] ?? []);
+            next[step] = [...next[step], note];
+            return next;
+          }),
+        ),
       );
       setState('done');
     } catch (err) {
@@ -38,18 +44,34 @@ export function TryIt() {
         writer's address. The USDC is testnet USDC and has no value.
       </p>
       <TestOnly />
-      <PriceNote />
       <p>
         <button onClick={run} disabled={!DEPLOYMENT || state === 'running'}>
           {state === 'running' ? 'Running' : state === 'idle' ? 'Run the whole put' : 'Run again with new accounts'}
-        </button>
+        </button>{' '}
+        <Link className="btn quiet" to="/proof">
+          See a finished one
+        </Link>
       </p>
+      <div aria-live="polite">
+        {state === 'running' && <p className="working">Step {Math.min(current + 2, STEPS.length)} of {STEPS.length}. A full run takes a few minutes.</p>}
+        {state === 'failed' && <p className="failure">The run stopped: {error}</p>}
+        {outcome && (
+          <section className="outcome" aria-labelledby="outcome-h">
+            <h2 id="outcome-h">{money(outcome.paid)} paid for {outcome.sats.toLocaleString('en-US')} sats</h2>
+            <p className="success">Every step finished: the holder was paid and the four bad calls were refused.</p>
+            <p>
+              The floor cost {money(outcome.premium)}. This run sets it just under today’s price, where the same coins sell for{' '}
+              {outcome.worth.toFixed(2)} USD, so a real holder would keep them. It uses the floor anyway to show that it pays. <TxLink hash={outcome.tx}>Open the payout</TxLink>
+            </p>
+          </section>
+        )}
+      </div>
       {!DEPLOYMENT && <p className="failure">{NOT_DEPLOYED}</p>}
       <ol className="run">
         {STEPS.map((title, i) => (
           <li key={title} className={notes[i]?.length ? 'reached' : ''}>
             <h2>{title}</h2>
-            {notes[i]?.length && (i === 2 || i === 7) ? <TestOnly /> : null}
+            {notes[i]?.length && i === 2 ? <TestOnly /> : null}
             {notes[i]?.map((n, j) => (
               <p key={j}>
                 {n.text} {n.tx && <TxLink hash={n.tx} />}
@@ -63,11 +85,6 @@ export function TryIt() {
           </li>
         ))}
       </ol>
-      <div aria-live="polite">
-        {state === 'running' && <p className="working">Working after step {current + 1} of {STEPS.length}. A full run takes a few minutes.</p>}
-        {state === 'done' && <p className="success">Every step finished: the holder was paid and the four bad calls were refused.</p>}
-        {state === 'failed' && <p className="failure">The run stopped: {error}</p>}
-      </div>
     </>
   );
 }

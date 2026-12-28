@@ -53,7 +53,8 @@ export function Home() {
             <h3>Dollars are paid</h3>
             <p className="sum">{money(put.strike)}</p>
             <p>
-              Put {String(put.id)} on Stellar testnet, a settlement run written with bitcoin at {usd(Number(demo.price.btc_usd))}.{' '}
+              Put {String(put.id)} on Stellar testnet. Bitcoin was at {usd(Number(demo.price.btc_usd))}, above the floor, so this run only shows that the
+              contract pays.{' '}
               <TxLink hash={demo.payout_tx}>Open the payout</TxLink>
             </p>
           </li>
@@ -68,7 +69,7 @@ export function Home() {
               You decide when to use your floor. The contract only asks one question: was the bitcoin paid, in a block that
               carries real proof of work?
             </p>
-            <p>No price feed to push. No bridge to break. Nobody holds your coins.</p>
+            <p>Nobody can fake a price, because the contract reads none. No bridge. Nobody holds your coins.</p>
             <p>
               <Link to="/no-oracle">How it reads Bitcoin</Link>
             </p>
@@ -77,10 +78,8 @@ export function Home() {
       </section>
 
       <section className="wrap voice" aria-labelledby="voice-h">
-        <h2 id="voice-h" className="sr">
-          Who needs it
-        </h2>
-        <blockquote>As such, we are likely to need to sell a portion of the bitcoin we mine to generate dollars to meet expenses.</blockquote>
+        <h2 id="voice-h">Miners already sell bitcoin for dollars</h2>
+        <blockquote>“As such, we are likely to need to sell a portion of the bitcoin we mine to generate dollars to meet expenses.”</blockquote>
         <p>
           <a href="https://www.sec.gov/Archives/edgar/data/1819989/000095017024025442/cifr-20231231.htm" target="_blank" rel="noreferrer">
             Cipher Mining, annual report for 2023

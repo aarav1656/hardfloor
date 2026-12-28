@@ -41,7 +41,7 @@ function useNow() {
 }
 
 const VIEWS = {
-  list: ['Floors on sale', 'Each one is a strike already locked in USDC. Buy it, or prove a payment against one you hold.'],
+  list: ['Floors on sale', 'The full payout of each one is already locked in USDC. If you own one, show that you sent the bitcoin and get paid.'],
   write: ['Write a put', 'Lock the strike in USDC. You are paid the premium when someone buys.'],
   headers: ['Bitcoin headers', 'The Bitcoin blocks the contract holds. Anyone can send it the next ones.'],
 };
@@ -122,9 +122,14 @@ function Desk({ d, tab }: { d: Deployment; tab: View }) {
         : { text: `Relay headers: the contract already holds the public tip, block ${sent.height}. Nothing to send.` };
     });
 
+  const guest = async (note: (t: string) => void) => {
+    const made = await throwawayAccount(cashAsset(d), d.cash.sac, note);
+    setSigner(made);
+    return made;
+  };
   const me = signer?.address;
   const first = (p: Put) => STATUS[p.status] === 'Open' || (!!me && (p.writer === me || p.holder === me));
-  const row = (p: Put) => <PutRow key={String(p.id)} price={price} now={now} p={p} d={d} chain={chain} signer={signer} busy={!!busy} act={act} relayHeaders={relayHeaders} />;
+  const row = (p: Put) => <PutRow key={String(p.id)} price={price} now={now} p={p} d={d} chain={chain} signer={signer} busy={!!busy} act={act} relayHeaders={relayHeaders} guest={guest} />;
 
   return (
     <>
@@ -182,7 +187,6 @@ function Desk({ d, tab }: { d: Deployment; tab: View }) {
             {held.credit > 0n && `, ${money(held.credit)} waiting to be withdrawn`}
           </p>
         )}
-        {!signer && <p>Connect a testnet wallet to write, buy or exercise. Reading and relaying headers need no wallet.</p>}
       </section>
 
       <div hidden={tab !== 'headers'}>
@@ -202,7 +206,6 @@ function Desk({ d, tab }: { d: Deployment; tab: View }) {
         <h2 id="puts-h" className="sr">
           All puts
         </h2>
-        <PriceNote />
         <Source at={RECORDED?.at} live={!!puts} error={readError ?? ''} changed={puts && RECORDED ? differs(RECORDED.puts, puts).map((id) => `put ${id}`) : []} />
         {shown?.length === 0 && <p>No put has been written yet.</p>}
         {shown?.filter(first).map(row)}
@@ -212,6 +215,7 @@ function Desk({ d, tab }: { d: Deployment; tab: View }) {
             {shown.filter((p) => !first(p)).map(row)}
           </details>
         )}
+        <PriceNote />
       </section>
 
       <div hidden={tab !== 'write'}>
@@ -269,7 +273,7 @@ function HeadersPanel({ d, chain, now, busy, signer, relayHeaders, error }: { d:
   );
 }
 
-function PutRow({ p, d, chain, signer, busy, act, price, now, relayHeaders }: { price: Price | null; now: number; p: Put; d: Deployment; chain: Chain | null; signer: Signer | null; busy: boolean; act: Act; relayHeaders: () => void }) {
+function PutRow({ p, d, chain, signer, busy, act, price, now, relayHeaders, guest }: { price: Price | null; now: number; p: Put; d: Deployment; chain: Chain | null; signer: Signer | null; busy: boolean; act: Act; relayHeaders: () => void; guest: (note: (t: string) => void) => Promise<Signer> }) {
   const status = STATUS[p.status];
   const me = signer?.address;
   const buy = chain
@@ -342,12 +346,18 @@ function PutRow({ p, d, chain, signer, busy, act, price, now, relayHeaders }: { 
           {status === 'Open' && me !== p.writer && (
             <>
               <button
-                disabled={busy || !signer || buy.reasons.length > 0}
-                onClick={() => signer && act(`Buy put ${p.id}`, send('buy', [u64(p.id), addr(signer.address)]))}
+                disabled={busy || buy.reasons.length > 0}
+                onClick={() =>
+                  act(`Buy put ${p.id}`, async (note) => {
+                    const buyer = signer ?? (await guest(note));
+                    note(`Buying put ${p.id}`);
+                    return (await invoke(buyer, d.puts.id, 'buy', [u64(p.id), addr(buyer.address)])).hash;
+                  })
+                }
               >
                 Buy for {money(p.premium)}
               </button>
-              {!signer && <span>Choose an account above first.</span>}
+              {!signer && <span>No wallet needed: a throwaway test account pays.</span>}
               {buy.reasons.map((r) => (
                 <span key={r} className="failure">
                   {r}

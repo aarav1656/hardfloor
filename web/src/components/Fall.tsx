@@ -47,10 +47,10 @@ function Scene({ price, floor, sats, pays }: { price: number; floor: number; sat
       <g className={under ? 'coin sold' : 'coin'} style={{ transform: `translate(${x}px, ${under ? 800 - r - 14 : y}px)` }}>
         <circle r={r} fill="#ff8a1f" />
         <text y="-2" className="coin-word">
-          {under ? 'to the' : 'market'}
+          {under ? 'your' : 'market'}
         </text>
         <text y={small ? 16 : 24} className="coin-price">
-          {under ? 'writer' : whole(price)}
+          {under ? 'bitcoin' : whole(price)}
         </text>
       </g>
       <g className={under ? 'cash landed' : 'cash'} style={{ transform: `translate(${x - block / 2 - (small ? 22 : 0)}px, ${ground - tall}px)` }}>
@@ -94,11 +94,11 @@ export function Fall({ children, floor, sats, pays, premium }: { children: React
       <div className="fall-read">
         <div className="wrap">
           <div className="fall-now">
-            <label htmlFor="price">If bitcoin is at {usd(price)}</label>
+            <label htmlFor="price">Say bitcoin is at {usd(price)}</label>
             <p>
               {under ? (
                 <>
-                  <b>You get {dollars(pays)} USDC.</b> The same coins sell for {dollars(worth)} on the market.
+                  <b>You get {dollars(pays)} USDC</b> and the writer gets your bitcoin. It sells for {dollars(worth)}.
                 </>
               ) : (
                 <>

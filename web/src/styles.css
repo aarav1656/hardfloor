@@ -118,7 +118,8 @@ main.wrap { padding-top: clamp(32px, 5vw, 72px); padding-bottom: var(--gap); min
 .field a { color: var(--btc); font-weight: 600; }
 .ask { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 32px clamp(32px, 7vw, 104px); align-items: end; }
 .ask h2 { font-size: clamp(36px, 6vw, 88px); line-height: 0.95; letter-spacing: -0.04em; margin: 0; }
-.voice blockquote { font-size: clamp(27px, 4vw, 54px); line-height: 1.08; font-weight: 600; font-stretch: 108%; letter-spacing: -0.03em; margin: 0 0 32px; max-width: 24ch; text-wrap: balance; }
+.voice h2 { font-size: clamp(30px, 4.6vw, 64px); letter-spacing: -0.035em; line-height: 1; max-width: 16ch; margin-bottom: 28px; }
+.voice blockquote { font-size: clamp(19px, 2vw, 25px); line-height: 1.45; margin: 0 0 24px; max-width: 46ch; }
 .voice p { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: center; max-width: none; margin: 0; }
 .pair { padding-top: 0; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
 .pair > div { padding: clamp(24px, 4vw, 56px); }
@@ -241,6 +242,10 @@ form .row input { flex: 1 1 280px; width: auto; }
 .ladder strong { font-size: 22px; font-stretch: 110%; letter-spacing: -0.02em; }
 .plainlist li { padding: 9px 0; overflow-wrap: anywhere; }
 .plainlist .mono { margin-left: 6px; }
+.outcome { background: var(--ground); color: #eaf3ec; padding: clamp(22px, 3.4vw, 48px); margin: 16px 0; }
+.outcome h2 { font-size: clamp(27px, 4vw, 54px); letter-spacing: -0.035em; line-height: 1.02; margin-bottom: 20px; }
+.outcome p:last-child { margin: 16px 0 0; }
+.outcome a { color: var(--btc); }
 .run { counter-reset: run; display: grid; gap: 8px; margin: 24px 0; }
 .run li { counter-increment: run; display: grid; grid-template-columns: 44px minmax(0, 1fr); padding: 18px 22px; background: var(--tone); color: var(--muted); overflow-wrap: anywhere; }
 .run li::before { content: counter(run); font-weight: 600; }
