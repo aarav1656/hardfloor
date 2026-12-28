@@ -75,14 +75,18 @@ function Desk({ d }: { d: Deployment }) {
   const act: Act = async (label, job) => {
     setBusy(label);
     setLog(null);
+    let outcome: { ok: boolean; text: string; hash?: string };
     try {
       const hash = await job(setBusy);
-      setLog({ ok: true, text: `${label}: done.`, hash: hash || undefined });
+      outcome = { ok: true, text: `${label}: done.`, hash: hash || undefined };
     } catch (err) {
-      setLog({ ok: false, text: `${label}: ${errorText(err)}` });
+      outcome = { ok: false, text: `${label}: ${errorText(err)}` };
     }
+    // the list is read again before "done" is said, so the two never disagree
+    setBusy(`${label}: reading the contract`);
+    await refresh();
+    setLog(outcome);
     setBusy(null);
-    refresh();
   };
 
   return (

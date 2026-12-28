@@ -2,7 +2,9 @@
 // The Bitcoin address is a stranger's, paid in the first block above the contract tip.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { invoke, keypairSigner } from '../../src/lib/chain.ts';
-import { contractTip, units, writeArgs } from '../../src/lib/puts.ts';
+import { nearMarket } from '../../src/lib/floor.ts';
+import { btcPrice } from '../../src/lib/price.ts';
+import { contractTip, writeArgs } from '../../src/lib/puts.ts';
 import { blockHash, tipHeight } from '../../src/lib/sources.ts';
 import { strangerPayments } from '../../src/lib/stranger.ts';
 import { throwawayAccount } from '../../src/lib/throwaway.ts';
@@ -26,8 +28,7 @@ const sent = await invoke(
   writeArgs({
     writer: writer.address,
     sats: pay.sats,
-    strike: units('1'),
-    premium: units('0.1'),
+    ...nearMarket(pay.sats, await btcPrice()),
     script: pay.script,
     sellBy: Math.floor(Date.now() / 1000) + 6 * 3600,
     expiryHeight: tip.height + contract.min_expiry_blocks + (which === 'drill' ? 0 : 144),
