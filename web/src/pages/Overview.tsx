@@ -50,8 +50,6 @@ export function Overview() {
   return (
     <>
       <h1>A dollar floor for your bitcoin.</h1>
-      <Showcase />
-      <PriceNote />
       <p className="lede">
         Lock in a price now. If bitcoin falls below it, send your coins to the writer's own Bitcoin address and a Stellar
         contract pays you that price in USDC. If it does not fall, keep your coins.
@@ -61,6 +59,9 @@ export function Overview() {
           Run a whole put on testnet
         </a>
       </p>
+
+      <Showcase />
+      <PriceNote />
 
       <ol className="steps">
         <li>
