@@ -17,15 +17,20 @@ function kit() {
   return ready;
 }
 
+// not every wallet reports its network; a wrong one fails signature checks on testnet anyway
+async function onTestnet(k: Awaited<ReturnType<typeof kit>>) {
+  const net = await k.getNetwork().catch(() => null);
+  if (net && net.networkPassphrase !== PASSPHRASE) throw new Error('Your wallet is not on testnet. Switch networks and try again.');
+}
+
 export async function connectWallet(): Promise<Signer> {
   const k = await kit();
   const { address } = await k.authModal();
+  await onTestnet(k);
   return {
     address,
     sign: async (txXdr) => {
-      // not every wallet reports its network; a wrong one fails signature checks on testnet anyway
-      const net = await k.getNetwork().catch(() => null);
-      if (net && net.networkPassphrase !== PASSPHRASE) throw new Error('Your wallet is not on testnet. Switch networks and try again.');
+      await onTestnet(k);
       return (await k.signTransaction(txXdr, { networkPassphrase: PASSPHRASE, address })).signedTxXdr;
     },
   };

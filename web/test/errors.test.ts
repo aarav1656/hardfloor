@@ -13,6 +13,10 @@ test('a signature the user rejects in the wallet is told plainly, and a contract
   assert.equal(explain(new Error('Error(Contract, #106) cancel')), 'Refused (contract error 106). That put is not open for sale.');
 });
 
+test('a failure for lack of USDC points to the Get test USDC button', () => {
+  for (const m of ['trustline entry is missing for account', 'HostError: resulting balance is not within the allowed range']) assert.match(explain(new Error(m)), /Get test USDC/);
+});
+
 test('a read is asked again after an RPC fault, and a refusal of the contract is not', async () => {
   let asked = 0;
   const flaky = async () => {

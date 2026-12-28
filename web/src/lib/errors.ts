@@ -67,8 +67,8 @@ export function explain(err: unknown): string {
   const text = words(err);
   const code = contractCode(text);
   if (code !== null && CONTRACT[code]) return `Refused (contract error ${code}). ${CONTRACT[code]}`;
-  if (/trustline entry is missing/i.test(text)) return 'This account has no USDC trustline.';
-  if (/balance is not sufficient|resulting balance/i.test(text)) return 'Not enough USDC or XLM in this account.';
+  if (/trustline entry is missing/i.test(text)) return 'This account has no USDC trustline. Press Get test USDC at the top of the Puts page: it adds the trustline and buys test USDC.';
+  if (/balance is not sufficient|resulting balance/i.test(text)) return 'Not enough USDC or XLM in this account. Press Get test USDC at the top of the Puts page to buy test USDC with test XLM.';
   if (/reject|denied|declined|cancel/i.test(text)) return 'Signing was cancelled. Nothing was sent.';
   return text.length > 300 ? text.slice(0, 300) + '...' : text;
 }

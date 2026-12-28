@@ -1,7 +1,7 @@
 /** A testnet account made in this tab, for people without a wallet. The key is in session storage only. */
 import { Asset, Keypair } from '@stellar/stellar-sdk';
-import { type Signer, accountExists, buyWithXlm, friendbot, keypairSigner, trust, view } from './chain.ts';
-import { addr, units } from './puts.ts';
+import { type Signer, accountExists, buyWithXlm, friendbot, keypairSigner, view } from './chain.ts';
+import { addr, usdcSteps } from './puts.ts';
 
 const KEY = 'hardfloor-testnet-key';
 const RELAY_KEY = 'hardfloor-testnet-relay-key';
@@ -24,7 +24,21 @@ export async function relayAccount(note: (text: string) => void): Promise<Signer
   return signer;
 }
 
-/** Funds it with test XLM, adds the USDC trustline and buys enough testnet USDC for a near market put. */
+/** Any account, wallet or throwaway: test XLM from the faucet if it has none, then the USDC trustline and the purchase in one transaction. Resolves the hash of the purchase, or null when it already holds enough. */
+export async function getTestUsdc(signer: Signer, asset: Asset, sac: string, note: (text: string) => void): Promise<string | null> {
+  const exists = await accountExists(signer.address);
+  const held = exists ? await view<bigint>(sac, 'balance', [addr(signer.address)]).catch(() => null) : null;
+  const need = usdcSteps(exists, held);
+  if (need.fund) {
+    note('Funding the account with test XLM');
+    await friendbot(signer.address);
+  }
+  if (!need.buy) return null;
+  note(need.trust ? 'Adding the USDC trustline and buying testnet USDC' : 'Buying testnet USDC');
+  return (await buyWithXlm(signer, asset, '60', need.trust)).hash;
+}
+
+/** A fresh testnet account made in this tab, ready to buy or write a near market put. */
 export async function throwawayAccount(asset: Asset, sac: string, note: (text: string) => void): Promise<Signer> {
   let secret = sessionStorage.getItem(KEY);
   if (!secret) {
@@ -32,16 +46,6 @@ export async function throwawayAccount(asset: Asset, sac: string, note: (text: s
     sessionStorage.setItem(KEY, secret);
   }
   const signer = keypairSigner(secret);
-  note('Funding a testnet account');
-  if (!(await accountExists(signer.address))) await friendbot(signer.address);
-  const held = await view<bigint>(sac, 'balance', [addr(signer.address)]).catch(() => null);
-  if (held === null) {
-    note('Adding the USDC trustline');
-    await trust(signer, asset);
-  }
-  if ((held ?? 0n) < units('30')) {
-    note('Buying testnet USDC');
-    await buyWithXlm(signer, asset, '60');
-  }
+  await getTestUsdc(signer, asset, sac, note);
   return signer;
 }

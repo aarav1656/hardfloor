@@ -2,7 +2,7 @@ import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import type { Deployment } from '../config.ts';
 import { DEPLOYMENT, RECORDED } from '../deployment.ts';
 import { addressToScript, buildEvidence, displayHash, payingOutput, scriptToAddress } from '../lib/btc.ts';
-import { type Signer, invoke, trust, view } from '../lib/chain.ts';
+import { type Signer, invoke, view } from '../lib/chain.ts';
 import { duration, floorUsd, nearMarket, usd } from '../lib/floor.ts';
 import { addressGate, buyGate, tipFreshness } from '../lib/gate.ts';
 import { type Price, useBtcPrice } from '../lib/price.ts';
@@ -11,7 +11,7 @@ import {
 } from '../lib/puts.ts';
 import { differs } from '../lib/recorded.ts';
 import { assertUnused, blockHash, evidenceFor, tipHeight } from '../lib/sources.ts';
-import { relayAccount, savedAccount, throwawayAccount } from '../lib/throwaway.ts';
+import { getTestUsdc, relayAccount, savedAccount, throwawayAccount } from '../lib/throwaway.ts';
 import { connectWallet } from '../lib/wallet.ts';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -221,9 +221,21 @@ function Desk({ d, tab }: { d: Deployment; tab: View }) {
             </>
           )}
           {signer && (
-            <Button variant="outline" disabled={!!busy} onClick={() => act('USDC trustline', async () => (await trust(signer, cashAsset(d))).hash)}>
-              Add USDC trustline
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                disabled={!!busy}
+                onClick={() =>
+                  act('Get test USDC', async (note) => {
+                    const hash = await getTestUsdc(signer, cashAsset(d), d.cash.sac, note);
+                    return hash ? { text: 'Get test USDC: 60 test USDC bought with test XLM.', hash } : { text: 'Get test USDC: this account already holds enough test USDC.' };
+                  })
+                }
+              >
+                Get test USDC
+              </Button>
+              <span className="text-[13px] text-muted-foreground">Test money: bought with test XLM, no value.</span>
+            </>
           )}
           {signer && (
             <Button

@@ -101,5 +101,7 @@ test('addresses round trip for all four script types; bad input refused', () => 
     'bc1zw508d6qejxtdg4y5r3zarvaryvaxxpcs', // unused witness version
   ])
     assert.throws(() => addressToScript(bad), bad);
+  assert.throws(() => addressToScript('bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t5'), /typo/);
+  assert.throws(() => addressToScript('bc1zw508d6qejxtdg4y5r3zarvaryvaxxpcs'), /Not a supported bc1 address/);
   assert.equal(scriptToAddress(fromHex('6a0454657374')), null);
 });

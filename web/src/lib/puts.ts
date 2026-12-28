@@ -46,6 +46,8 @@ export function units(text: string): bigint {
   if (v <= 0n) throw new Error('Enter a positive amount with at most 7 decimals.');
   return v;
 }
+/** What an account still needs to hold enough test USDC for a put: an entry, and one transaction that adds the trustline (if missing) and buys. */
+export const usdcSteps = (exists: boolean, held: bigint | null) => ({ fund: !exists, trust: held === null, buy: (held ?? 0n) < units('30') });
 export const money = (v: bigint) => {
   const frac = (v % 10_000_000n).toString().padStart(7, '0').replace(/0+$/, '');
   return `${(v / 10_000_000n).toLocaleString('en-US')}${frac ? '.' + frac : ''} USDC`;

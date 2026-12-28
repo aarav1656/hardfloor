@@ -59,10 +59,12 @@ async function awaitLedger(hash: string): Promise<unknown> {
   throw new Error(`No final result after 90 seconds. Check transaction ${hash} before retrying.`);
 }
 
-async function sendSigned(signer: Signer, op: xdr.Operation, soroban: boolean): Promise<Sent> {
+async function sendSigned(signer: Signer, ops: xdr.Operation | xdr.Operation[], soroban: boolean): Promise<Sent> {
   try {
     const account = await again(() => server.getAccount(signer.address));
-    let tx = new TransactionBuilder(account, { fee: '1000000', networkPassphrase: PASSPHRASE }).addOperation(op).setTimeout(120).build();
+    const builder = new TransactionBuilder(account, { fee: '1000000', networkPassphrase: PASSPHRASE });
+    for (const op of [ops].flat()) builder.addOperation(op);
+    let tx = builder.setTimeout(120).build();
     if (soroban) {
       const unsigned = tx;
       const sim = await again(() => server.simulateTransaction(unsigned));
@@ -119,17 +121,15 @@ export async function friendbot(address: string) {
 export const trust = (signer: Signer, asset: Asset) => sendSigned(signer, Operation.changeTrust({ asset }), false);
 
 /** Buys `amount` of the cash asset with XLM on the testnet DEX. Test USDC costs about 0.63 XLM: the cap of 2 stands in for a quote. */
-export async function buyWithXlm(signer: Signer, asset: Asset, amount: string) {
-  return sendSigned(
-    signer,
-    Operation.pathPaymentStrictReceive({
-      sendAsset: Asset.native(),
-      sendMax: (Number(amount) * 2).toFixed(7),
-      destination: signer.address,
-      destAsset: asset,
-      destAmount: amount,
-      path: [],
-    }),
-    false,
-  );
+export async function buyWithXlm(signer: Signer, asset: Asset, amount: string, trustFirst = false) {
+  const buy = Operation.pathPaymentStrictReceive({
+    sendAsset: Asset.native(),
+    sendMax: (Number(amount) * 2).toFixed(7),
+    destination: signer.address,
+    destAsset: asset,
+    destAmount: amount,
+    path: [],
+  });
+  // the trustline and the purchase are one transaction, so a wallet signs once
+  return sendSigned(signer, trustFirst ? [Operation.changeTrust({ asset }), buy] : buy, false);
 }

@@ -52,6 +52,7 @@ export function addressToScript(address: string): Uint8Array {
       const program = bech32m.fromWords(v1.words.slice(1));
       if (program.length === 32) return concat(Uint8Array.of(0x51, 32), program);
     }
+    if (!v0 && !bech32m.decodeUnsafe(lower)) throw new Error('This address has a typo: its checksum does not match. Copy it again.');
     throw new Error('Not a supported bc1 address. Use P2WPKH (bc1q, 42 characters) or Taproot (bc1p).');
   }
   if (/^[13]/.test(a)) {
