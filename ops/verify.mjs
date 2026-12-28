@@ -183,6 +183,7 @@ async function writerAccount(w) {
 
   let owned = 0;
   let delegated = 0;
+  let rungs = 0;
   for (const s of w.steps.filter((x) => x.hash)) {
     const res = await fetch(`${HORIZON}/transactions/${s.hash}`, { signal: AbortSignal.timeout(30_000) });
     const tx = res.ok ? await res.json() : null;
@@ -191,7 +192,10 @@ async function writerAccount(w) {
     const envelope = JSON.parse(execFileSync("stellar", ["xdr", "decode", "--type", "TransactionEnvelope", "--input", "single-base64"], {
       input: tx.envelope_xdr, encoding: "utf8", timeout: 30_000, maxBuffer: 1 << 24,
     }));
-    for (const { credentials } of envelope.tx.tx.operations[0].body.invoke_host_function?.auth ?? []) {
+    const { auth, host_function } = envelope.tx.tx.operations[0].body.invoke_host_function ?? {};
+    const call = host_function?.invoke_contract;
+    if (call?.contract_address === w.id && call.function_name === "offer") rungs += call.args[0].vec.length;
+    for (const { credentials } of auth ?? []) {
       const own = credentials.address_v2;
       const by = credentials.address_with_delegates;
       if (own?.address === w.id && own.signature.bytes?.length === 2 * 3309) owned++;
@@ -200,21 +204,28 @@ async function writerAccount(w) {
     }
   }
   check(owned === 2, "the mandate and one put carry a 3,309 byte ML-DSA-65 signature", `${owned}`);
-  check(delegated === 4, "three offers and a cancel carry only the delegate's signature", `${delegated}`);
+  check(delegated === 2 && rungs === 4, "a ladder of four puts and a cancel carry only the delegate's signature", `${delegated}`);
 
   const { settled, on_sale, cancelled, owner: direct } = w.puts;
   const put = (id) => view(record.puts.id, "put", "--id", String(id));
-  const [a, b, c, o] = [settled, on_sale, cancelled, direct].map(put);
-  check([a, b, c, o].every((p) => p.writer === w.id), "the account is the writer of all four puts");
-  check(a.status === 2 && a.holder === w.holder, `put ${settled} is exercised, to its holder`);
-  check(c.status === 4, `put ${cancelled} was cancelled by the delegate`);
-  check([a, b, c].every((p) => BigInt(p.strike) * 100_000_000n <= BigInt(w.mandate.max_price) * BigInt(p.sats) &&
+  const paid = settled.map(put);
+  const [sale, back] = [on_sale, cancelled].map(put);
+  const ladder = [...paid, sale, back];
+  check([...ladder, put(direct)].every((p) => p.writer === w.id), "the account is the writer of all five puts");
+  check(back.status === 4, `put ${cancelled} was cancelled by the delegate`);
+  check(ladder.every((p) => BigInt(p.strike) * 100_000_000n <= BigInt(w.mandate.max_price) * BigInt(p.sats) &&
     BigInt(p.premium) * 10_000n >= BigInt(p.strike) * BigInt(w.mandate.min_premium_bps) &&
     Number(p.sell_by) <= w.mandate.valid_until && p.expiry_height <= w.mandate.last_expiry_height),
-    "every delegated put is inside the signed mandate");
-  const proof = await proofOf(w.payment.txid);
-  check(proof.height === w.payment.height && a.bought_height < proof.height && proof.height <= a.expiry_height,
-    "its Bitcoin payment is in mainnet, after the purchase and before expiry", `${w.payment.txid} at ${proof.height}`);
+    "every put of the ladder is inside the signed mandate");
+  check(new Set(ladder.map((p) => p.btc_script)).size === 4 && new Set(w.payments.map((p) => p.txid)).size === 2,
+    "every put has its own Bitcoin address, and each settled one its own payment");
+  for (const [i, p] of paid.entries()) {
+    const pay = w.payments[i];
+    const proof = await proofOf(pay.txid);
+    check(p.status === 2 && p.holder === w.holders[i], `put ${settled[i]} is exercised, to its own holder`, p.holder);
+    check(proof.height === pay.height && p.bought_height < proof.height && proof.height <= p.expiry_height,
+      "its Bitcoin payment is in mainnet, after the purchase and before expiry", `${pay.txid} at ${proof.height}`);
+  }
 }
 
 main()

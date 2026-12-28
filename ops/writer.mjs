@@ -6,9 +6,11 @@
 //   node ops/writer.mjs --record   the same, recorded in deployments/testnet.json
 //
 // The owner is an ML-DSA-65 key (post-quantum, FIPS 204) and signs a mandate. A
-// plain Stellar account is the delegate: it offers puts, cancels one, and is
-// refused everything else. One offer is then bought and settled with a real
-// Bitcoin mainnet payment. That payment is a stranger's, not the holder's.
+// plain Stellar account is the delegate: with one signature it offers a ladder of
+// puts, each with its own size, floor and last block. It cancels one and is
+// refused everything else. Two holders then buy a put each, and each is settled
+// by its own real Bitcoin mainnet payment. Those payments are strangers', not the
+// holders'.
 //
 // Needs node 24.8, stellar CLI 30 and "npm ci" in web/. Keys go only to
 // .stellar/ (gitignored). Testnet only.
@@ -28,7 +30,7 @@ const HORIZON = "https://horizon-testnet.stellar.org";
 const PASS = Networks.TESTNET;
 const AUTH = Buffer.from("hardfloor writer auth v1");
 const KEY = Buffer.from("hardfloor writer key v1");
-const TERM = 1008; // about 7 days of blocks
+const WEEK = 1008; // blocks
 const CONF = 6;
 const file = new URL("deployments/testnet.json", root);
 const record = JSON.parse(readFileSync(file));
@@ -152,17 +154,19 @@ async function buyUsdc(step, who, amount) {
   }), true);
 }
 
-/** One ordinary P2WPKH payment of a stranger in the block at `height`. */
-async function strangerPayment(height) {
+/** Ordinary P2WPKH payments of strangers in the block at `height`, to different addresses. */
+async function strangerPayments(height, count) {
+  const found = [];
   for (const txid of (await both(`/block/${await hashAt(height)}/txids`, "json")).slice(1, 300)) {
     const tx = await both(`/tx/${txid}`, "json", (t) => ({ size: t.size, vout: t.vout.map((o) => [o.scriptpubkey_type, o.scriptpubkey, o.value, o.scriptpubkey_address]) }));
-    const vout = tx.vout.findIndex(([type, , v]) => type === "v0_p2wpkh" && v >= 20_000 && v <= 60_000);
+    const vout = tx.vout.findIndex(([type, , v]) => type === "v0_p2wpkh" && v >= 20_000 && v <= 40_000);
     if (vout < 0 || tx.size > 1000) continue;
     const [, script, value, address] = tx.vout[vout];
-    if (tx.vout.filter((o) => o[1] === script).length > 1) continue;
-    return { ...(await proofOf(txid)), value, script, address };
+    if (tx.vout.filter((o) => o[1] === script).length > 1 || found.some((p) => p.script === script)) continue;
+    found.push({ ...(await proofOf(txid)), value, script, address });
+    if (found.length === count) return found;
   }
-  throw new Error(`no suitable payment in block ${height}`);
+  throw new Error(`block ${height} has fewer than ${count} suitable payments`);
 }
 
 const dir = `.stellar/writer-${Math.floor(Date.now() / 1000)}`;
@@ -170,12 +174,12 @@ mkdirSync(new URL(dir, root), { recursive: true, mode: 0o700 });
 const keep = (name, text) => writeFileSync(new URL(`${dir}/${name}`, root), text, { mode: 0o600, flag: "wx" });
 
 console.log("== fresh accounts and an ML-DSA-65 owner key");
-const [payer, delegate, holder, stranger] = ["payer", "delegate", "holder", "stranger"].map((name) => {
+const [payer, delegate, first, second, stranger] = ["payer", "delegate", "holder-1", "holder-2", "stranger"].map((name) => {
   const k = Keypair.random();
   keep(`${name}.key`, k.secret() + "\n");
   return k;
 });
-await Promise.all([payer, delegate, holder, stranger].map(async (k) => {
+await Promise.all([payer, delegate, first, second, stranger].map(async (k) => {
   const res = await fetch(`https://friendbot.stellar.org/?addr=${k.publicKey()}`);
   if (!res.ok) throw new Error(`friendbot: ${res.status}`);
 }));
@@ -193,12 +197,13 @@ const account = await send("deploy the writer account, owned by an ML-DSA-65 key
   address: new Address(payer.publicKey()), wasmHash, salt: randomBytes(32),
   constructorArgs: [bytes(ownerKey), bytes(sign(null, ownerKey, { key: owner.privateKey, context: KEY })), addr(PUTS)],
 }));
-await buyUsdc("payer", payer, "70");
-await buyUsdc("holder", holder, "3");
+await buyUsdc("payer", payer, "80");
+await buyUsdc("the first holder", first, "3");
+await buyUsdc("the second holder", second, "3");
 const balance = (who) => view(CASH, "balance", [addr(who)]);
-await send("65 USDC moved into the account", payer, invoke(CASH, "transfer", [addr(payer.publicKey()), addr(account), num(650_000_000, "i128")]));
+await send("75 USDC moved into the account", payer, invoke(CASH, "transfer", [addr(payer.publicKey()), addr(account), num(750_000_000, "i128")]));
 
-console.log("== headers up to the block before a stranger's payment");
+console.log("== headers up to the block before the strangers' payments");
 const tip = await tipHeight();
 const payHeight = tip - CONF + 1;
 let at = (await view(HEADERS, "tip")).height;
@@ -211,34 +216,37 @@ async function relay(to) {
   }
 }
 await relay(payHeight - 1);
-const payment = await strangerPayment(payHeight);
+const payments = await strangerPayments(payHeight, 2);
 
 console.log("== the owner signs the mandate");
 const price = { ...(await market()), block_height: tip };
-const offers = {
-  settled: { ...terms(price, payment.value, TERM), script: payment.script },
-  on_sale: { ...terms(price, 40_000, TERM), ...newAddress(1) },
-  cancelled: { ...terms(price, 20_000, TERM), ...newAddress(2) },
-};
-const spare = newAddress(3);
+// each floor ends on its own block: the lower it is, the longer it lasts
+const rung = (sats, below, weeks, to) => ({
+  ...terms({ ...price, floor_usd: price.floor_usd - below }, sats, weeks * WEEK), ...to, expiry: tip + weeks * WEEK,
+});
+const ladder = [
+  rung(payments[0].value, 0, 1, { script: payments[0].script }),
+  rung(payments[1].value, 2000, 2, { script: payments[1].script }),
+  rung(40_000, 4000, 4, newAddress(1)),
+  rung(20_000, 0, 1, newAddress(2)),
+];
 const sellBy = Math.floor(Date.now() / 1000) + 5 * 86_400;
-const expiry = tip + TERM;
 const mandate = {
-  budget: "600000000", // 60 USDC of strikes
+  budget: "700000000", // 70 USDC of strikes
   max_price: String(price.floor_usd * 1e7),
   min_premium_bps: 200,
   valid_until: sellBy,
-  last_expiry_height: expiry,
+  last_expiry_height: tip + 4 * WEEK,
   seq: await view(account, "seq"),
 };
 const mandateArg = (delegateId, seq = mandate.seq) => struct({
   delegate: addr(delegateId),
-  scripts: list([offers.settled.script, offers.on_sale.script, offers.cancelled.script]),
+  scripts: list(ladder.map((o) => o.script)),
   max_price: num(mandate.max_price, "i128"),
   min_premium_bps: u32(mandate.min_premium_bps),
   budget: num(mandate.budget, "i128"),
   valid_until: num(sellBy, "u64"),
-  last_expiry_height: u32(expiry),
+  last_expiry_height: u32(mandate.last_expiry_height),
   seq: u32(seq),
 });
 const own = byOwner(owner.privateKey);
@@ -249,39 +257,48 @@ const [now, later] = [await signed(...setMandate, own), await signed(...setManda
 await send("the owner signs a mandate with ML-DSA-65", payer, now);
 await refused("a mandate the owner signed earlier arrives late", later, "Error(Contract, #211)");
 
-console.log("== the delegate offers puts on the owner's terms");
-const write = (o) => [PUTS, "write", [
-  addr(account), num(o.sats, "u64"), num(o.strike, "i128"), num(o.premium, "i128"), bytes(o.script), num(sellBy, "u64"), u32(expiry),
-]];
-const ids = {};
-for (const [name, o] of Object.entries(offers)) {
-  ids[name] = Number(await send(`the delegate offers a put of ${o.sats} sats`, payer, await signed(...write(o), hand)));
-}
-await send("the delegate cancels one offer, the strike returns to the account", payer, await signed(PUTS, "cancel", [num(ids.cancelled, "u64")], hand));
+console.log("== the delegate offers a ladder on the owner's terms");
+const offer = (list) => [account, "offer", [xdr.ScVal.scvVec(list.map((o) => struct({
+  sats: num(o.sats, "u64"), strike: num(o.strike, "i128"), premium: num(o.premium, "i128"), btc_script: bytes(o.script),
+  sell_by: num(sellBy, "u64"), expiry_height: u32(o.expiry),
+})))]];
+const small = rung(5_000, 0, 1, newAddress(3));
+await refused("a ladder with one address the owner did not list is refused whole", await signed(...offer([...ladder.slice(1), small]), hand), "Error(Contract, #206)");
+const ids = (await send(`the delegate offers ${ladder.length} puts with one signature`, payer, await signed(...offer(ladder), hand))).map(Number);
+const [, , onSale, cancelled] = ids;
+await send(`the delegate cancels put ${cancelled}, the strike returns to the account`, payer, await signed(PUTS, "cancel", [num(cancelled, "u64")], hand));
 
 console.log("== the delegate is refused everything else");
-const small = { ...terms(price, 5_000, TERM), script: spare.script };
 await refused("the delegate sends the account's USDC to another account", await signed(CASH, "transfer", [addr(account), addr(payer.publicKey()), num(1, "i128")], hand), "Error(Contract, #204)");
 await refused("the delegate writes itself a new mandate", await signed(account, "set_mandate", [mandateArg(stranger.publicKey(), await view(account, "seq"))], hand), "Error(Contract, #204)");
-await refused("the delegate names a Bitcoin address the owner did not list", await signed(...write(small), hand), "Error(Contract, #206)");
-await refused("the delegate offers above the owner's price", await signed(...write({ ...small, strike: String(BigInt(small.strike) + 1n) }), hand), "Error(Contract, #207)");
-await refused("an account the owner did not name signs", await signed(...write(small), byDelegate(stranger)), "Error(Contract, #203)");
+await refused("the delegate offers above the owner's price", await signed(...offer([{ ...small, strike: String(BigInt(small.strike) + 1n) }]), hand), "Error(Contract, #207)");
+await refused("an account the owner did not name signs", await signed(...offer([small]), byDelegate(stranger)), "Error(Contract, #203)");
 
 console.log("== the owner's key is above the mandate");
-ids.owner = Number(await send("the owner offers a put on an address outside the mandate, signed with ML-DSA-65", payer, await signed(...write(small), own)));
+const direct = Number(await send("the owner offers a put on an address outside the mandate, signed with ML-DSA-65", payer, await signed(PUTS, "write", [
+  addr(account), num(small.sats, "u64"), num(small.strike, "i128"), num(small.premium, "i128"), bytes(small.script), num(sellBy, "u64"), u32(small.expiry),
+], own)));
 
-console.log("== a delegated put is bought and settled with real bitcoin headers");
-await send(`the holder buys put ${ids.settled}`, holder, invoke(PUTS, "buy", [num(ids.settled, "u64"), addr(holder.publicKey())]));
+console.log("== two holders buy, and each put is settled with its own bitcoin payment");
+const holders = [first, second];
+for (const [i, who] of holders.entries()) {
+  await send(`the ${["first", "second"][i]} holder buys put ${ids[i]}`, who, invoke(PUTS, "buy", [num(ids[i], "u64"), addr(who.publicKey())]));
+}
 await relay(tip);
-const before = await balance(holder.publicKey());
-await send(`a stranger's payment in block ${payHeight} is proved, the holder is paid`, payer, invoke(PUTS, "exercise", [
-  num(ids.settled, "u64"), bytes(payment.tx), list(payment.branch), u32(payment.pos), u32(payment.height), bytes(payment.coinbase), list(payment.coinbaseBranch),
-]));
-const payout = steps.at(-1).hash;
-assert.equal((await balance(holder.publicKey())) - before, BigInt(offers.settled.strike), "the holder received the strike");
+const exercise = (id, p) => invoke(PUTS, "exercise", [
+  num(id, "u64"), bytes(p.tx), list(p.branch), u32(p.pos), u32(p.height), bytes(p.coinbase), list(p.coinbaseBranch),
+]);
+await refused(`the payment for put ${ids[0]} is used on put ${ids[1]}`, exercise(ids[1], payments[0]), "Error(Contract, #115)");
+const payouts = [];
+for (const [i, who] of holders.entries()) {
+  const before = await balance(who.publicKey());
+  await send(`a stranger's payment in block ${payHeight} is proved, the holder of put ${ids[i]} is paid`, payer, exercise(ids[i], payments[i]));
+  payouts.push(steps.at(-1).hash);
+  assert.equal((await balance(who.publicKey())) - before, BigInt(ladder[i].strike), "the holder received the strike");
+}
 
 const left = await view(account, "mandate");
-const spent = Object.values(offers).reduce((sum, o) => sum + BigInt(o.strike), 0n);
+const spent = ladder.reduce((sum, o) => sum + BigInt(o.strike), 0n);
 assert.equal(left.budget, BigInt(mandate.budget) - spent, "every offer came out of the budget");
 assert.equal(left.scripts.length, 0, "every listed address is used");
 
@@ -290,13 +307,13 @@ const played = {
   wasm_hash: wasmHash.toString("hex"),
   owner_key_sha256: createHash("sha256").update(ownerKey).digest("hex"),
   delegate: delegate.publicKey(),
-  holder: holder.publicKey(),
+  holders: holders.map((k) => k.publicKey()),
   played_at: new Date().toISOString(),
   mandate,
-  puts: ids,
-  payment: { txid: payment.txid, height: payment.height, value: payment.value, address: payment.address },
-  payment_is: "a real mainnet transaction by a stranger, not by the holder",
-  payout_tx: payout,
+  puts: { settled: ids.slice(0, 2), on_sale: onSale, cancelled, owner: direct },
+  payments: payments.map(({ txid, height, value, address }) => ({ txid, height, value, address })),
+  payments_are: "real mainnet transactions by strangers, not by the holders",
+  payout_txs: payouts,
   price,
   steps,
 };
