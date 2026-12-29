@@ -195,7 +195,7 @@ const wasmHash = createHash("sha256").update(wasm).digest();
 await send("upload the writer account code", payer, Operation.uploadContractWasm({ wasm }));
 const account = await send("deploy the writer account, owned by an ML-DSA-65 key", payer, Operation.createCustomContract({
   address: new Address(payer.publicKey()), wasmHash, salt: randomBytes(32),
-  constructorArgs: [bytes(ownerKey), bytes(sign(null, ownerKey, { key: owner.privateKey, context: KEY })), addr(PUTS)],
+  constructorArgs: [bytes(ownerKey), bytes(sign(null, Buffer.concat([ownerKey, addr(PUTS).toXDR()]), { key: owner.privateKey, context: KEY })), addr(PUTS)],
 }));
 await buyUsdc("payer", payer, "80");
 await buyUsdc("the first holder", first, "3");

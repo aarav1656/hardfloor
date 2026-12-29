@@ -14,12 +14,19 @@
 //!
 //! The owner signs CAP-71 credentials (`ADDRESS_V2`), which name the account.
 //! The older `ADDRESS` kind does not, so use one key per account with it.
+//!
+//! The proof that installs an owner key signs the key and the `puts` contract
+//! together. The proof is public in the deployment transaction, so a proof of
+//! the key alone would let a stranger deploy this code with the same key and a
+//! `puts` of his own, and show the owner an account that looks like theirs.
 
 use soroban_sdk::{
     auth::{Context, ContractContext, CustomAccountInterface, InvokerContractAuthEntry, SubContractInvocation},
     contract, contractclient, contracterror, contractevent, contractimpl, contracttype,
     crypto::Hash,
-    panic_with_error, symbol_short, vec, Address, Bytes, BytesN, Env, IntoVal, Symbol, TryFromVal, Val, Vec,
+    panic_with_error, symbol_short, vec,
+    xdr::ToXdr,
+    Address, Bytes, BytesN, Env, IntoVal, Symbol, TryFromVal, Val, Vec,
 };
 
 const SATS_PER_BTC: i128 = 100_000_000;
@@ -144,9 +151,12 @@ fn verify(env: &Env, key: &OwnerKey, message: &Bytes, sig: &OwnerSig, purpose: &
     env.crypto().ml_dsa_65_verify(key, message, sig, &Bytes::from_slice(env, purpose));
 }
 
-/// Installs an owner key only if somebody can sign with it.
-fn install(env: &Env, owner: &OwnerKey, proof: &OwnerSig) {
-    verify(env, owner, &owner.clone().into(), proof, KEY);
+/// Installs an owner key only if somebody can sign with it, for this `puts`.
+/// The signed message is the key followed by the XDR of the `puts` address.
+fn install(env: &Env, owner: &OwnerKey, proof: &OwnerSig, puts: &Address) {
+    let mut message: Bytes = owner.clone().into();
+    message.append(&puts.clone().to_xdr(env));
+    verify(env, owner, &message, proof, KEY);
     env.storage().instance().set(&Key::Owner, owner);
     OwnerSet {}.publish(env);
 }
@@ -200,9 +210,10 @@ pub struct Writer;
 
 #[contractimpl]
 impl Writer {
-    /// `proof` is the owner key's signature over its own bytes. `puts` is fixed for good.
+    /// `proof` is the owner key's signature over its own bytes followed by the XDR of
+    /// `puts`. `puts` is fixed for good.
     pub fn __constructor(env: Env, owner: BytesN<1952>, proof: BytesN<3309>, puts: Address) {
-        install(&env, &owner, &proof);
+        install(&env, &owner, &proof, &puts);
         env.storage().instance().set(&Key::Cash, &PutsClient::new(&env, &puts).config().cash);
         env.storage().instance().set(&Key::Puts, &puts);
         live(&env);
@@ -272,7 +283,7 @@ impl Writer {
     /// Hands the account to a new key, and ends the old owner's mandate. Owner only.
     pub fn set_owner(env: Env, owner: BytesN<1952>, proof: BytesN<3309>) {
         env.current_contract_address().require_auth();
-        install(&env, &owner, &proof);
+        install(&env, &owner, &proof, &Self::puts(env.clone()));
         drop_mandate(&env);
         live(&env);
     }

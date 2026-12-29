@@ -11,6 +11,7 @@ use soroban_sdk::auth::{Context, CustomAccountInterface};
 use soroban_sdk::crypto::Hash;
 use soroban_sdk::testutils::{Address as _, EnvTestConfig, Ledger as _};
 use soroban_sdk::token::{StellarAssetClient, TokenClient};
+use soroban_sdk::xdr::ToXdr as _;
 use soroban_sdk::xdr::{
     HashIdPreimage, HashIdPreimageSorobanAuthorizationWithAddress, InvokeContractArgs, Limits, ScSymbol, ScVal,
     SorobanAddressCredentials, SorobanAddressCredentialsWithDelegates, SorobanAuthorizationEntry,
@@ -110,8 +111,11 @@ fn public(env: &Env, k: &SigningKey<MlDsa65>) -> OwnerKey {
     BytesN::from_array(env, k.expanded_key().verifying_key().encode().as_slice().try_into().unwrap())
 }
 
-fn proof(env: &Env, k: &SigningKey<MlDsa65>) -> OwnerSig {
-    sign(env, k, &public(env, k).to_array(), KEY)
+/// The key's proof for the account that is fixed to `puts`: its bytes, then the XDR of the address.
+fn proof(env: &Env, k: &SigningKey<MlDsa65>, puts: &Address) -> OwnerSig {
+    let mut message = public(env, k).to_array().to_vec();
+    message.extend(puts.clone().to_xdr(env).iter());
+    sign(env, k, &message, KEY)
 }
 
 impl World {
@@ -127,7 +131,7 @@ impl World {
         let cash = env.register_stellar_asset_contract_v2(Address::generate(&env)).address();
         let puts = env.register(Puts, (cash.clone(), headers.clone(), 6u32, 7200u64, 6u32, 10_000i128, 86_400u64));
         let owner = key(1);
-        let account = env.register(Writer, (public(&env, &owner), proof(&env, &owner), puts.clone()));
+        let account = env.register(Writer, (public(&env, &owner), proof(&env, &owner, &puts), puts.clone()));
         let delegate = env.register(Hand, ());
         let holder = Address::generate(&env);
         env.mock_all_auths();
@@ -435,7 +439,7 @@ fn a_delegate_signs_nothing_but_the_three_calls() {
     w.owner(&elsewhere).unwrap();
     let to_holder = on_cash("transfer", (w.account.clone(), w.holder.clone(), 500i128).into_val(env));
     let raised = w.terms();
-    let new_key = (public(env, &key(2)), proof(env, &key(2)));
+    let new_key = (public(env, &key(2)), proof(env, &key(2), &w.puts));
     let before = w.balance(&w.account);
     for tree in [
         w.pull(500),
@@ -500,7 +504,7 @@ fn a_delegate_signs_only_for_this_account() {
 
     // the same with another writer account, whose mandate names this one
     let boss = key(3);
-    let above = env.register(Writer, (public(env, &boss), proof(env, &boss), w.puts.clone()));
+    let above = env.register(Writer, (public(env, &boss), proof(env, &boss, &w.puts), w.puts.clone()));
     let mandate = Mandate { delegate: w.account.clone(), seq: 0, ..w.terms() };
     let set = Node(above.clone(), "set_mandate", (mandate,).into_val(env), List::new());
     w.call_for(&above, &By::Owner(&boss, AUTH), &[], &set, &set).unwrap();
@@ -593,11 +597,11 @@ fn revoke_and_a_new_owner_end_the_mandate() {
     w.mandate(&w.terms()).unwrap();
 
     let next = key(2);
-    let wrong = (public(&w.env, &next), proof(&w.env, &w.owner));
+    let wrong = (public(&w.env, &next), proof(&w.env, &w.owner, &w.puts));
     assert!(w.owner(&w.on_account("set_owner", wrong.into_val(&w.env))).is_err(), "a key nobody proved");
     let borrowed = sign(&w.env, &next, &public(&w.env, &next).to_array(), AUTH);
     assert!(w.owner(&w.on_account("set_owner", (public(&w.env, &next), borrowed).into_val(&w.env))).is_err());
-    w.owner(&w.on_account("set_owner", (public(&w.env, &next), proof(&w.env, &next)).into_val(&w.env))).unwrap();
+    w.owner(&w.on_account("set_owner", (public(&w.env, &next), proof(&w.env, &next, &w.puts)).into_val(&w.env))).unwrap();
     refused(w.hand(&tree), Error::NoMandate);
     assert!(w.mandate(&w.terms()).is_err(), "the old key is out");
     let set = w.on_account("set_mandate", (w.terms(),).into_val(&w.env));
@@ -608,7 +612,31 @@ fn revoke_and_a_new_owner_end_the_mandate() {
 #[should_panic]
 fn an_account_cannot_be_made_with_a_key_nobody_holds() {
     let w = World::new();
-    w.env.register(Writer, (public(&w.env, &key(1)), proof(&w.env, &key(2)), w.puts.clone()));
+    w.env.register(Writer, (public(&w.env, &key(1)), proof(&w.env, &key(2), &w.puts), w.puts.clone()));
+}
+
+/// A `puts` contract of the stranger's own, beside the one the World uses.
+fn another_puts(w: &World) -> Address {
+    w.env.register(Puts, (w.cash.clone(), w.headers.clone(), 6u32, 7200u64, 6u32, 10_000i128, 86_400u64))
+}
+
+#[test]
+#[should_panic]
+fn a_proof_made_for_one_puts_does_not_install_the_key_under_another() {
+    let w = World::new();
+    // the owner's key and its proof, public in the deployment transaction, with the stranger's puts
+    let proof = proof(&w.env, &w.owner, &w.puts);
+    w.env.register(Writer, (public(&w.env, &w.owner), proof, another_puts(&w)));
+}
+
+#[test]
+fn set_owner_needs_a_proof_made_for_this_accounts_puts() {
+    let w = World::new();
+    let next = key(2);
+    let carried = (public(&w.env, &next), proof(&w.env, &next, &another_puts(&w)));
+    assert!(w.owner(&w.on_account("set_owner", carried.into_val(&w.env))).is_err(), "a proof made for another puts");
+    let own = (public(&w.env, &next), proof(&w.env, &next, &w.puts));
+    w.owner(&w.on_account("set_owner", own.into_val(&w.env))).unwrap();
 }
 
 #[test]
