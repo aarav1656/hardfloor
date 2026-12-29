@@ -99,7 +99,8 @@ flip puts "a credit is paid once" 'env.storage().persistent().remove(&Key::Credi
 # ---- writer: what a delegate key can and cannot do
 flip writer "the owner's signature is checked" 'verify(&env, &Self::owner(env.clone()), &signature_payload.into(), &sig, AUTH);' ''
 flip writer "one purpose per signature" 'const KEY: &[u8] = b"hardfloor writer key v1";' 'const KEY: &[u8] = AUTH;'
-flip writer "a new owner key is proved" 'verify(env, owner, &owner.clone().into(), proof, KEY);' ''
+flip writer "a new owner key is proved" 'verify(env, owner, &message, proof, KEY);' ''
+flip writer "the owner key proof covers the puts contract" 'message.append(&puts.clone().to_xdr(env));' ''
 flip writer "exactly the named delegate" 'if env.custom_account().get_delegated_signers() != Vec::from_array(&env, [m.delegate.clone()]) {' 'if false {'
 flip writer "the delegate signs" 'env.custom_account().delegate_auth(&m.delegate);' ''
 flip writer "a cancel only on the account's puts contract" 'if call.contract == Self::puts(env.clone()) && home {' 'if home {'
@@ -133,8 +134,8 @@ flip writer "the owner signs a revoke" 'env.current_contract_address().require_a
         drop_mandate' 'drop_mandate'
 flip writer "the owner signs a new owner" 'env.current_contract_address().require_auth();
         install' 'install'
-flip writer "a new owner ends the mandate" 'install(&env, &owner, &proof);
-        drop_mandate(&env);' 'install(&env, &owner, &proof);'
+flip writer "a new owner ends the mandate" 'install(&env, &owner, &proof, &Self::puts(env.clone()));
+        drop_mandate(&env);' 'install(&env, &owner, &proof, &Self::puts(env.clone()));'
 flip writer "a delegate is not the account, puts or cash" '[me, Self::puts(env.clone()), cash(&env)].contains(&mandate.delegate)
             || ' ''
 flip writer "budget bound" '|| mandate.budget > i128::MAX / SATS_PER_BTC' ''

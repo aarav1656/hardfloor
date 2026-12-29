@@ -1,82 +1,86 @@
 {
   "network": "Test SDF Network ; September 2015",
   "rpc": "https://soroban-testnet.stellar.org",
-  "deployed_at": "2026-12-27T20:44:01Z",
+  "deployed_at": "2026-12-29T05:31:58Z",
   "cash": {
     "sac": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
     "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
     "decimals": 7
   },
   "accounts": {
-    "deployer": "GBFUGIWANLRRNMYWJJEFFSEQIYJLGWTEY35GJ7RBICQUSOPG3R77SRT3",
-    "writer": "GCABSS254MNGCEUDDBEUQDU6NX6NZYNZUSEG22YWDO5NOSUUCOUERCCO",
-    "holder": "GC5QCXNA42GXBGBWESS7LZXB4M3EBGDIQT4BDUUDUOCKGWSYEIXVRGY6",
-    "relayer": "GB6QBSPJAJXPOKIBMM3L3YALC6N6CULFNPYAGXKQJFRSLFBLQ7622F25"
+    "deployer": "GCNRJWRQLGZGFJLBWJHYVF2E3Y7FJWJWXFASZREPEILIRSNASXIV6IQW",
+    "writer": "GDW5NSMKVLR4N4JLDTDWGCAVZRVDMWKYQ5O3JHPG7XNBJKGMCGQO5KNH",
+    "holder": "GCQOWD7Y7CVKAGJNMMMSRDRRQWOHNVD5VZWR423N2IMBLZNH2OH4LKJB",
+    "relayer": "GC3S5RHTIGVVT3Z77FBFCN4N7DDDZIIMUH4IFWBTPAEW73TJTDVRBMYX"
   },
   "steps": [
     {
-      "step": "deploy headers, checkpoint at block 981875",
-      "hash": "c9e6aaa4b42e34b9b6239cf68b96bd6f76bd1b1dffaed87e8957bfb034b0296d"
-    },
-    {
-      "step": "deploy puts",
-      "hash": "3e71841d5da78818abc9d5e52e98d0ea6c861416c6b44680d56c008345fcc7c2"
-    },
-    {
-      "step": "deploy drill puts (1 block expiry, 60 s challenge)",
-      "hash": "f1daca9ad3f2f4bb89beabe483e618dea332655f730f539637ce40177610b59a"
-    },
-    {
       "step": "writer trusts testnet USDC",
-      "hash": "a59616cd1009beb9676fbabbca62308e43e70970c6e54d5af778d8c467d459ea"
+      "hash": "1356129c0a572799e5bbe333022fbd77ba59f2a59b5b3fba44556cb2c410587c"
     },
     {
       "step": "holder trusts testnet USDC",
-      "hash": "f5713ed5301780d5d44e99e986e90c41b76c75bf391f095163b4de78fd7156c6"
+      "hash": "60b073ee52a4dccc18508f3d4d614a50185170e0fb2b6631d11ed79543f69c33"
     },
     {
       "step": "writer buys 100 USDC with XLM on the DEX",
-      "hash": "eeffdc9d5249ab2d7ea9a1ea20e6ff22da5743ade7a496958a9fa9f1ca804673"
+      "hash": "35edecccd3d8170e0e1ab905df0d349173596ca5a5cef0867e11303b92cdb4d8"
     },
     {
       "step": "holder buys 3 USDC with XLM on the DEX",
-      "hash": "f6aaa2f33116960bb927bb545e6792fa4b6abd427b382d8f3360ee3540dd6463"
+      "hash": "bb61c0dae5cab467429a0944969fbbcb637414074fa30bf9232cf9833664ea7f"
     },
     {
-      "step": "writer writes put A: 40689 sats",
-      "hash": "ce8ec4d32b6efcc09f37a63acf7fdd01976f692be16e4e468419474f9aea3b56"
+      "step": "deploy headers, checkpoint at block 982097",
+      "hash": "ee8618492545bc8f02276093258e48afe948a0d32ca2d30cd2f3e98758d4e20c"
+    },
+    {
+      "step": "deploy puts",
+      "hash": "b88b67aba42c050e38c2f018a878c938bb343c20d9b1622c333956875c5031e9"
+    },
+    {
+      "step": "deploy drill puts (1 block expiry, 60 s challenge)",
+      "hash": "fcc779d7085c5cb719396aeda558a6187dfc03ee83800a6bc6a5c090f0bd72f9"
+    },
+    {
+      "step": "writer writes put A: 20316 sats",
+      "hash": "c7b89d649936a552303df9761d5ae4420960ba1f031eae835bb049b9661032a0"
     },
     {
       "step": "writer writes put B: 1 sat more than was paid",
-      "hash": "29936fbb93216c71a315e332e732e9938d67cbc25de459cb1c7b9242a5d67138"
+      "hash": "3230e01d0b5e891dd36e8c7705032ade7996bbeb132a1e0a525c51c6b6b0a693"
     },
     {
       "step": "writer writes a drill put nobody will pay",
-      "hash": "f97ad1e0785321a49564f391c6e2cdad8a5f3a1a83b07fc75fbcdd1704f65911"
+      "hash": "1a6a71a621e22117d9971137ce1f8907879417185f758f9527e8b67d60a9759a"
     },
     {
       "step": "forged header: one nonce bit changed",
       "refused": "Error(Contract, #5)"
     },
     {
+      "step": "relay blocks 982098 to 982101",
+      "hash": "77402d1a55919414be5e50633f8ea1af71489f30df9e281e92a30effe70cd59a"
+    },
+    {
       "step": "holder buys put A",
-      "hash": "4da254bf9cd2ccc9670e094488de91f16c09febf907f4c8981c6cdbb92c9d589"
+      "hash": "daa8815fe1dcafc4bda8ae4e612fe38a16096b6aeb98994da6627d5da24bca88"
     },
     {
       "step": "holder buys put B",
-      "hash": "7ff670f8680daf83d284d45742844c11c2cdb3f4cf62c92895e70e78e67b88ad"
+      "hash": "0434a720802aef87e362147ea2c146737c9f4e285e83543c63f5af275a622e49"
     },
     {
       "step": "holder buys put drill",
-      "hash": "b2d935b63f1ecb9826c5445dc397dc53eace366710c1b5d985db315a2597ba65"
+      "hash": "d2eb72bd7bb9815f4656ee34e2004004b95781ae7af4fd8df11ec254dde5a4b0"
     },
     {
       "step": "early reclaim: the chain is not past expiry",
       "refused": "Error(Contract, #117)"
     },
     {
-      "step": "relay blocks 981905 to 981911",
-      "hash": "4951735aa46c8dec120ef2cdef8c1b13ca703cefe61373f548c2a3acc5f67970"
+      "step": "relay blocks 982102 to 982109",
+      "hash": "1911f63dd17a511e75f6ae2d0b3518713a6fbc6879e9d68196e806ea7ff605fe"
     },
     {
       "step": "wrong amount: put B asks 1 sat more",
@@ -88,7 +92,7 @@
     },
     {
       "step": "a third party proves the payment for put A",
-      "hash": "cbb5e9a221d5564740d102665f23412072e20b916bba899bdf3865b5c48cd4d6"
+      "hash": "da4f1443408d08b287588784ed59481afd55a5b701eb087b73515aa73801e385"
     },
     {
       "step": "replay: put A again",
@@ -104,7 +108,7 @@
     },
     {
       "step": "start the reclaim challenge",
-      "hash": "2b71549750570cf03a700638513d527032be758b93fc331ebf724ac89c8b8ad9"
+      "hash": "cba5a693956391ba5abf58cf6625aa136202ac2d58fc9f6854cf7ff0b1909e24"
     },
     {
       "step": "early reclaim: challenge still open",
@@ -112,24 +116,24 @@
     },
     {
       "step": "writer reclaims the drill put",
-      "hash": "d6c3592c6e8c2bc25ae8dcd6ce5e7ad27fa647f3d574a5dadb6552ab2d830df6"
+      "hash": "726c8a4f874b80a637d1ec80a5d1a7c72a11d018e30f4c460269d141144792b5"
     },
     {
       "step": "writer offers a put near the market",
-      "hash": "9aa0bdc1dd8430fe6fffe881c5acdaf171f8f77870e59b4bd07a0eedb6093e94"
+      "hash": "49d5fcacdd436fa4bd2f5e0e4953967e3cb62e0f05e41cae2c2907594caec1a6"
     }
   ],
   "headers": {
-    "id": "CBV4F4E3K6DR6KC7JLI53NXE7PFZKKYKRQKRFL7O4EDA4SLMKFBNJ7HD",
+    "id": "CC2ZRJG2SAKMCIE5WOIOZCJDL7A2BZKYIR5SQS5SLE3EZMVGNO3JKVZ5",
     "wasm_hash": "6132f326df54f445c795036d462283c10f1937afd8e77b5c2d2f86294e8b6651",
     "checkpoint": {
-      "height": 981875,
-      "hash": "00000000000000000002238327463adce3e89557b917234bd85084ccdeaba7df",
-      "header": "00800120d74c4a8bd42f24ae71120093a0bc7d846704e70d579d000000000000000000001a68fb881125d509c18eef8c5021065d606c258a1e08167d05ca9149c2171a6fd85b316bda38021707e32602"
+      "height": 982097,
+      "hash": "000000000000000000016a1f9b38e26f34fdd9b388dcf20f3adc8d6b5d9eee57",
+      "header": "00800320501d51c4c117577dacb5b53b593a560e186f10a7937a00000000000000000000b7a06f6d6385055e53a993d44ec769da3c2a3a5e326acb01c6c6b15351a102eb0a22336bda38021743ad0e67"
     }
   },
   "puts": {
-    "id": "CDK7OWIQBUUQJWZJSACE4UOT76ANDX4JOJ2BMFJRBNAFLEE5R4CMFLN5",
+    "id": "CBOWBMICF3T6KWXMMJ7IBTTIP7IGX42IXIKSTGWXHSCWPVAZ3N5DM2Y5",
     "wasm_hash": "22f8eb8198f400babb87865469123110419a06e51cc666f13af70a3fc205c26a",
     "min_conf": 6,
     "max_tip_age_secs": 14400,
@@ -138,255 +142,59 @@
     "challenge_secs": 86400
   },
   "drill_puts": {
-    "id": "CBH6VPBB5IPMFWQUU2H2GH3VEGLWFNN7Z2WZJS5WHXEUIXBUFAUCHIQH",
+    "id": "CAQJHB6RW4ZHIVODFCLUNISFITUDQQFTYHKIZVX6B3QOIFWAHXBROLAT",
     "min_expiry_blocks": 1,
     "challenge_secs": 60
   },
-  "played_at": "2026-12-27T23:39:42Z",
   "demo": {
     "payments": [
       {
-        "txid": "c3716032670717cfbe459e2093a3130d75c825431e1ec6b9f8a9db30510928ba",
-        "height": 981905,
-        "value": 40689,
-        "script": "00147432345b29b319b53ccd91d77a55d64e2a2c1193",
-        "address": "bc1qwsergkefkvvm20xdj8th54wkfc4zcyvnaya7ly"
+        "txid": "40b623ad1af2eeccacdf81a4576019b35c0fd3484bd9dcbe0df36e26a596e685",
+        "height": 982102,
+        "value": 20316,
+        "script": "0014c398f409e52326a5da035bed6a5ef9de9a2c0abc",
+        "address": "bc1qcwv0gz09yvn2tksrt0kk5hhem6dzcz4usjgwp5"
       },
       {
-        "txid": "28cb0635f8a559772ad533770d5fd0144e6bae6868ae46acee0a1498c9f6ccc6",
-        "height": 981905,
-        "value": 43794,
-        "script": "00141b83c2056c04b7e4e7ed98517b7c5847757fd40f",
-        "address": "bc1qrwpuyptvqjm7feldnpghklzcga6hl4q0almhgq"
+        "txid": "00ff9718a75767e34c323f243bd07ffed0f1d4c4a323f6deb6b8dd18516f8401",
+        "height": 982102,
+        "value": 36676,
+        "script": "00146c858e6ead2fb362eac9cbb53eeb3603b337f785",
+        "address": "bc1qdjzcum4d97ek96kfew6na6ekqwen0au9p953ce"
       }
     ],
     "payments_are": "real mainnet transactions by strangers, not by the demo holder",
-    "put_exercised": 5,
-    "put_left_sold": 6,
-    "drill_put_reclaimed": 3,
+    "put_exercised": 1,
+    "payout_tx": "da4f1443408d08b287588784ed59481afd55a5b701eb087b73515aa73801e385",
+    "put_left_sold": 2,
+    "drill_put_reclaimed": 1,
     "price": {
-      "at": "2026-12-28T00:39:23.800Z",
+      "at": "2026-12-29T05:35:03.541Z",
       "sources": [
         {
           "url": "https://api.coinbase.com/v2/prices/BTC-USD/spot",
-          "usd": 49152.77
+          "usd": 49174.6
         },
         {
           "url": "https://api.kraken.com/0/public/Ticker?pair=XBTUSD",
-          "usd": 49155.9
+          "usd": 49187.7
         }
       ],
-      "btc_usd": 49154,
+      "btc_usd": 49181,
       "volatility_30d": 0.9019,
       "floor_usd": 45000,
       "premium_rule": "floor = 92% of spot rounded down to 500 USD; premium = 2 x the Black-Scholes put value at 30 day realized volatility and zero rate for the term to expiry, rounded up to 0.01 USDC",
-      "block_height": 981911
+      "block_height": 982109
     },
     "put_on_sale": {
-      "id": 7,
-      "btc_address": "bc1qky7w3kcnkawrfaap48yh0hvgxkkjjzn7squ5nq",
-      "btc_script": "0014b13ce8db13b75c34f7a1a9c977dd8835ad290a7e",
+      "id": 3,
+      "btc_address": "bc1q759gvk0yvppka3hqtuluyfs0s722n9pxf8ehmk",
+      "btc_script": "0014f50a8659e460436ec6e05f3fc2260f8794a99426",
       "sats": 40000,
       "strike": "180000000",
-      "premium": "6700000",
-      "expiry_height": 982919,
-      "sell_by": 1798850534
-    },
-    "payout_tx": "cbb5e9a221d5564740d102665f23412072e20b916bba899bdf3865b5c48cd4d6"
-  },
-  "writer_account": {
-    "id": "CB4SX6QQ5DYMH6ML2H4DHQGSQVWNDVWCOCCKHNHMS64UUNLZKW5Z5OHW",
-    "wasm_hash": "4639d92da00246a266e60b3ff746ce3daa2f4e75f7e0a136c0595c1b518aca88",
-    "owner_key_sha256": "3ba8f47ed57fb78c921718a1be09255759182235897bf0da5b2dc310a65cdc82",
-    "delegate": "GDUWGUNRTI7WXECPXIMJUKSGKNLQO5QWMFHSL4CJJVAANQFOFK7K6LFO",
-    "holders": [
-      "GCAO5FA2FESD2SBEFZ5C4QGFDPKLJE5TLQU3GKBWBFSQK2DVNC2KX42Q",
-      "GDGKPLMLCYIB5IQU522QVYRYLIYJNS52SUOVJWI2BBQ2IRANE56NIJHR"
-    ],
-    "played_at": "2026-12-28T12:50:58.963Z",
-    "mandate": {
-      "budget": "700000000",
-      "max_price": "440000000000",
-      "min_premium_bps": 200,
-      "valid_until": 1798894196,
-      "last_expiry_height": 986033,
-      "seq": 0
-    },
-    "puts": {
-      "settled": [
-        28,
-        29
-      ],
-      "on_sale": 30,
-      "cancelled": 31,
-      "owner": 32
-    },
-    "payments": [
-      {
-        "txid": "1c8d6b89c55e94b726d74858c9563ccd0148fdfc8ca19ec427a00dd8c840893c",
-        "height": 981996,
-        "value": 22107,
-        "address": "bc1q4vngt8y64v2s32wvlj4mtvs606cgnrn6lndmpu"
-      },
-      {
-        "txid": "93121fad06b953a338117a86bb8460786b91f5230ff6c4fc6c2fbeac46a33705",
-        "height": 981996,
-        "value": 31239,
-        "address": "bc1qtq8dfhl0zhse5uqdur0v74qcmtzyl53arxdger"
-      }
-    ],
-    "payments_are": "real mainnet transactions by strangers, not by the holders",
-    "payout_txs": [
-      "0e8e8a73431d7bc5b599b569cb6e8dca7a1ebed2bc3a2a955f1045629f62f714",
-      "4cc6e95b9369e787b5271c70a699d74176798f4cb3767645b66249c41069d843"
-    ],
-    "price": {
-      "at": "2026-12-28T12:49:56.249Z",
-      "sources": [
-        {
-          "url": "https://api.coinbase.com/v2/prices/BTC-USD/spot",
-          "usd": 48261.73
-        },
-        {
-          "url": "https://api.kraken.com/0/public/Ticker?pair=XBTUSD",
-          "usd": 48263.7
-        }
-      ],
-      "btc_usd": 48263,
-      "volatility_30d": 0.9019,
-      "floor_usd": 44000,
-      "premium_rule": "floor = 92% of spot rounded down to 500 USD; premium = 2 x the Black-Scholes put value at 30 day realized volatility and zero rate for the term to expiry, rounded up to 0.01 USDC",
-      "block_height": 982001
-    },
-    "steps": [
-      {
-        "step": "upload the writer account code",
-        "hash": "b05c73fd0e92d9971068a857092093be1d342c7f9866082726d55610724401c9",
-        "instructions": 14602807,
-        "tx_bytes": 15580
-      },
-      {
-        "step": "deploy the writer account, owned by an ML-DSA-65 key",
-        "hash": "8e294b0206d7912d2045d9d7b4b37df057dc166426e1446e81c6024f67b45767",
-        "instructions": 4799787,
-        "tx_bytes": 11188
-      },
-      {
-        "step": "payer trusts testnet USDC",
-        "hash": "16d9436d543096474535789bc751174e2f9fb16c30814043395cd6bcacb303a8"
-      },
-      {
-        "step": "payer buys 80 USDC with XLM on the DEX",
-        "hash": "fe3e2e90ca6a6c99416d504b738a0b40f1ce75a64d396e7883f1d9c1c69b2d63"
-      },
-      {
-        "step": "the first holder trusts testnet USDC",
-        "hash": "c9c8b9efd485ee5f1943fbc630b7d0cacf131846caaf46cabb9a78f57276a8e9"
-      },
-      {
-        "step": "the first holder buys 3 USDC with XLM on the DEX",
-        "hash": "dc45f9e9e16151296baee939261975f17b254a18064e2e1c3bccba6718956b74"
-      },
-      {
-        "step": "the second holder trusts testnet USDC",
-        "hash": "e2f91ca4f3483b72d8d65db88c939995dd44103c1f8e163bae9383646eb34277"
-      },
-      {
-        "step": "the second holder buys 3 USDC with XLM on the DEX",
-        "hash": "757f5db7252f9a1a7f32e0933fd95a3cb3b8935985f9c78825e6cb1518ae236c"
-      },
-      {
-        "step": "75 USDC moved into the account",
-        "hash": "812ef5961425ef3f2a428dfc4e9b87138daa45f609bccdf213f915ad5880b4fe",
-        "instructions": 289658,
-        "tx_bytes": 744
-      },
-      {
-        "step": "another ML-DSA key signs the mandate",
-        "refused": "Error(Crypto, InvalidInput)"
-      },
-      {
-        "step": "the owner signs a mandate with ML-DSA-65",
-        "hash": "37332652f08c1e68cc5aab69b4157554401dd9e46f7d86c8f134478f0f0367f3",
-        "instructions": 4239572,
-        "tx_bytes": 4616
-      },
-      {
-        "step": "a mandate the owner signed earlier arrives late",
-        "refused": "Error(Contract, #211)"
-      },
-      {
-        "step": "a ladder with one address the owner did not list is refused whole",
-        "refused": "Error(Contract, #206)"
-      },
-      {
-        "step": "the delegate offers 4 puts with one signature",
-        "hash": "0a0b3491a4dc1fe8ee971bb320681c30429337c51723540153d0253e6d93ebb6",
-        "instructions": 9360560,
-        "tx_bytes": 3828
-      },
-      {
-        "step": "the delegate cancels put 31, the strike returns to the account",
-        "hash": "429608dd968458a4509f9d72c57047548152cc32baae3fd32f137c7b4380b3b9",
-        "instructions": 2698044,
-        "tx_bytes": 1168
-      },
-      {
-        "step": "the delegate sends the account's USDC to another account",
-        "refused": "Error(Contract, #204)"
-      },
-      {
-        "step": "the delegate writes itself a new mandate",
-        "refused": "Error(Contract, #204)"
-      },
-      {
-        "step": "the delegate offers above the owner's price",
-        "refused": "Error(Contract, #207)"
-      },
-      {
-        "step": "an account the owner did not name signs",
-        "refused": "Error(Contract, #203)"
-      },
-      {
-        "step": "the owner offers a put on an address outside the mandate, signed with ML-DSA-65",
-        "hash": "d1dbc8b21e4bfc20a40e5ea9c97c95fe3d60939b3d1f3df153f5a4fe0f45383e",
-        "instructions": 5363271,
-        "tx_bytes": 4872
-      },
-      {
-        "step": "the first holder buys put 28",
-        "hash": "e7c715880cceb14053a14d459e62b9bc6d0b8fff61d00dc8c47b9fcae0706749",
-        "instructions": 1956549,
-        "tx_bytes": 1124
-      },
-      {
-        "step": "the second holder buys put 29",
-        "hash": "610c7a145c79313d4ea5f0a8038d369d8185c4bb0824788b3c749361ba5deb49",
-        "instructions": 1956549,
-        "tx_bytes": 1124
-      },
-      {
-        "step": "relay blocks 981996 to 982001",
-        "hash": "e87522f37b7249bc610896ca16053c49cd8bb5dbf4056ae9e5d647311d5a9009",
-        "instructions": 2471401,
-        "tx_bytes": 1000
-      },
-      {
-        "step": "the payment for put 28 is used on put 29",
-        "refused": "Error(Contract, #115)"
-      },
-      {
-        "step": "a stranger's payment in block 981996 is proved, the holder of put 28 is paid",
-        "hash": "0e8e8a73431d7bc5b599b569cb6e8dca7a1ebed2bc3a2a955f1045629f62f714",
-        "instructions": 3061183,
-        "tx_bytes": 2412
-      },
-      {
-        "step": "a stranger's payment in block 981996 is proved, the holder of put 29 is paid",
-        "hash": "4cc6e95b9369e787b5271c70a699d74176798f4cb3767645b66249c41069d843",
-        "instructions": 3067254,
-        "tx_bytes": 2412
-      }
-    ]
+      "premium": "6600000",
+      "expiry_height": 983117,
+      "sell_by": 1798954710
+    }
   }
 }

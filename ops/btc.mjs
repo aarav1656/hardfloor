@@ -16,7 +16,11 @@ export const SOURCES = [
 const coolUntil = new Map();
 
 async function get(base, path, as) {
-  const res = await fetch(base + path, { signal: AbortSignal.timeout(30_000) });
+  // a source that times out is asked last for the next two minutes
+  const res = await fetch(base + path, { signal: AbortSignal.timeout(30_000) }).catch((e) => {
+    coolUntil.set(base, Date.now() + 120_000);
+    throw e;
+  });
   if (res.status === 429) coolUntil.set(base, Date.now() + 120_000);
   if (!res.ok) throw new Error(`${res.status} from ${base}${path}`);
   return as === "json" ? res.json() : (await res.text()).trim();
