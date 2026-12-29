@@ -46,7 +46,7 @@ export function Why() {
       <section className="mt-20 grid items-start gap-x-16 gap-y-10 lg:grid-cols-[1fr_400px]" aria-labelledby="small-h">
         <div>
           <h2 id="small-h" className="text-[28px] leading-[1.15] font-medium tracking-[-0.02em] sm:text-[34px]">
-            A put for 22,107 sats, with no exchange account
+            A put for 20,316 sats, with no exchange account
           </h2>
           <p className="mt-5 text-[17px] leading-7 text-muted-foreground">
             Deribit, a large bitcoin options venue, asks every client to{' '}
@@ -54,15 +54,15 @@ export function Why() {
             <Out href={`${DERIBIT}25944547383453-Custody-Policy`}>takes custody of margin</Out> and{' '}
             <Out href={`${DERIBIT}25944487427741-Restricted-Jurisdictions`}>is closed to residents of the United States, Canada and Japan</Out>, among
             others. The smallest bitcoin option on Deribit, Binance, Bybit or OKX covers 0.01 BTC, about 483 USD of coins on 2026-12-28. A put settled
-            here covered 22,107 sats, 45 times less, with no exchange account.
+            here covered 20,316 sats, 49 times less, with no exchange account.
           </p>
         </div>
         <Ticket title="The smallest put, side by side">
           <dl className="grid gap-2.5">
             <Row label="Smallest option elsewhere">0.01 BTC, about 483 USD</Row>
-            <Row label="A put settled here">22,107 sats</Row>
+            <Row label="A put settled here">20,316 sats</Row>
             <Row label="Smaller by" strong>
-              45 times
+              49 times
             </Row>
           </dl>
           <Button asChild size="lg" variant="brand" className="mt-6 w-full">

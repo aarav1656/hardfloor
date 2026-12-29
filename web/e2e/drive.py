@@ -46,7 +46,7 @@ drain_events()
 cdp("Emulation.setDeviceMetricsOverride", width=WIDTH, height=900, deviceScaleFactor=1, mobile=WIDTH < 500)
 cdp("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "reduce"}])
 cdp("Page.navigate", url=URL + "/")
-wait("/18\\.31 USDC/.test(document.querySelector('main')?.innerText)")
+wait("/9\\.14 USDC/.test(document.querySelector('main')?.innerText)")
 check("home")
 
 for page, ready in (

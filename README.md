@@ -2,7 +2,7 @@
 
 **Live on Stellar testnet: https://hardfloor.vercel.app/**
 
-![The Hardfloor home page: a 45,000 USD floor for 40,000 sats, its payoff chart, a fee of 0.67 USDC and a payout of 18.00 USDC](docs/home-1440.png)
+![The Hardfloor home page: a 45,000 USD floor for 40,000 sats, its payoff chart, a fee of 0.66 USDC and a payout of 18.00 USDC](docs/home-1440.png)
 
 **Lock in a dollar floor for your bitcoin. If the price drops, send the coins to the writer's own Bitcoin address, and a Stellar contract pays you the strike in USDC.**
 
@@ -18,23 +18,23 @@ It plays the whole story on testnet with fresh accounts: deploy, lock the strike
 
 **In the browser, with nothing to install:** open [Try it](https://hardfloor.vercel.app/try) and press **Start the full run**.
 
-**The payment in the recorded run:** Bitcoin block **981,905**, txid [c3716032670717cfbe459e2093a3130d75c825431e1ec6b9f8a9db30510928ba](https://mempool.space/tx/c3716032670717cfbe459e2093a3130d75c825431e1ec6b9f8a9db30510928ba), 40,689 sats. It is a stranger's real mainnet transaction, not the holder's. It was already mined when the put was written, in a block the contract had not been given yet.
+**The payment in the recorded run:** Bitcoin block **982,102**, txid [40b623ad1af2eeccacdf81a4576019b35c0fd3484bd9dcbe0df36e26a596e685](https://mempool.space/tx/40b623ad1af2eeccacdf81a4576019b35c0fd3484bd9dcbe0df36e26a596e685), 20,316 sats. It is a stranger's real mainnet transaction, not the holder's. It was already mined when the put was written, in a block the contract had not been given yet.
 
 ## Verify on testnet
 
 | Contract | Address |
 |---|---|
-| Bitcoin headers | [CBV4F4E3K6DR6KC7JLI53NXE7PFZKKYKRQKRFL7O4EDA4SLMKFBNJ7HD](https://stellar.expert/explorer/testnet/contract/CBV4F4E3K6DR6KC7JLI53NXE7PFZKKYKRQKRFL7O4EDA4SLMKFBNJ7HD) |
-| Puts | [CDK7OWIQBUUQJWZJSACE4UOT76ANDX4JOJ2BMFJRBNAFLEE5R4CMFLN5](https://stellar.expert/explorer/testnet/contract/CDK7OWIQBUUQJWZJSACE4UOT76ANDX4JOJ2BMFJRBNAFLEE5R4CMFLN5) |
-| Writer account | [CB4SX6QQ5DYMH6ML2H4DHQGSQVWNDVWCOCCKHNHMS64UUNLZKW5Z5OHW](https://stellar.expert/explorer/testnet/contract/CB4SX6QQ5DYMH6ML2H4DHQGSQVWNDVWCOCCKHNHMS64UUNLZKW5Z5OHW) |
+| Bitcoin headers | [CC2ZRJG2SAKMCIE5WOIOZCJDL7A2BZKYIR5SQS5SLE3EZMVGNO3JKVZ5](https://stellar.expert/explorer/testnet/contract/CC2ZRJG2SAKMCIE5WOIOZCJDL7A2BZKYIR5SQS5SLE3EZMVGNO3JKVZ5) |
+| Puts | [CBOWBMICF3T6KWXMMJ7IBTTIP7IGX42IXIKSTGWXHSCWPVAZ3N5DM2Y5](https://stellar.expert/explorer/testnet/contract/CBOWBMICF3T6KWXMMJ7IBTTIP7IGX42IXIKSTGWXHSCWPVAZ3N5DM2Y5) |
+| Writer account | [CBQ72KSA6EPJFR4KPQX43ZF5GR6G7PFT365NRHCIMVFE7UMKO4PPJOLI](https://stellar.expert/explorer/testnet/contract/CBQ72KSA6EPJFR4KPQX43ZF5GR6G7PFT365NRHCIMVFE7UMKO4PPJOLI) |
 
 | What happened | Transaction |
 |---|---|
-| Real mainnet headers relayed | [4951735a](https://stellar.expert/explorer/testnet/tx/4951735aa46c8dec120ef2cdef8c1b13ca703cefe61373f548c2a3acc5f67970) |
-| Payment proved, holder paid 18.31005 USDC | [cbb5e9a2](https://stellar.expert/explorer/testnet/tx/cbb5e9a221d5564740d102665f23412072e20b916bba899bdf3865b5c48cd4d6) |
-| An owner signs a mandate with ML-DSA-65, a post-quantum key | [37332652](https://stellar.expert/explorer/testnet/tx/37332652f08c1e68cc5aab69b4157554401dd9e46f7d86c8f134478f0f0367f3) |
-| Its delegate puts four floors on sale with one signature | [0a0b3491](https://stellar.expert/explorer/testnet/tx/0a0b3491a4dc1fe8ee971bb320681c30429337c51723540153d0253e6d93ebb6) |
-| Two of them are settled, each by its own payment in block 981,996 | [0e8e8a73](https://stellar.expert/explorer/testnet/tx/0e8e8a73431d7bc5b599b569cb6e8dca7a1ebed2bc3a2a955f1045629f62f714) and [4cc6e95b](https://stellar.expert/explorer/testnet/tx/4cc6e95b9369e787b5271c70a699d74176798f4cb3767645b66249c41069d843) |
+| Real mainnet headers relayed | [1911f63d](https://stellar.expert/explorer/testnet/tx/1911f63dd17a511e75f6ae2d0b3518713a6fbc6879e9d68196e806ea7ff605fe) |
+| Payment proved, holder paid 9.1422 USDC | [da4f1443](https://stellar.expert/explorer/testnet/tx/da4f1443408d08b287588784ed59481afd55a5b701eb087b73515aa73801e385) |
+| An owner signs a mandate with ML-DSA-65, a post-quantum key | [1598a761](https://stellar.expert/explorer/testnet/tx/1598a76115d42128522dda8123292e230db08e93d7c1b11b526a53d10648b636) |
+| Its delegate puts four floors on sale with one signature | [225122e3](https://stellar.expert/explorer/testnet/tx/225122e305d4655c9cb225b48c58b009afb202f8367fdb2605056fb68c19a1d2) |
+| Two of them are settled, each by its own payment in block 982,110 | [61935bb8](https://stellar.expert/explorer/testnet/tx/61935bb81bff259b0fde2e752c4bc0991f42506bbdf8cc34ea1d0f93533072fe) and [6cf3d559](https://stellar.expert/explorer/testnet/tx/6cf3d559ad2d0bd80d576ab89124cf908203a8c872bfdcd623e765fd6ec00344) |
 
 Check all of it without keys. The script reads every recorded transaction, compares the deployed code with your local build and the contract's blocks with two public Bitcoin APIs, and exits 1 on any mismatch:
 
@@ -46,20 +46,20 @@ Every step, with the refused calls, is in [deployments/testnet.json](deployments
 
 ## A floor near the market price
 
-With BTC at 49,154 USD (Coinbase and Kraken, 2026-12-28 00:39 UTC, Bitcoin block 981911), a writer offered a floor of **45,000 USD per BTC**.
+With BTC at 49,181 USD (Coinbase and Kraken, 2026-12-29 05:35 UTC, Bitcoin block 982109), a writer offered a floor of **45,000 USD per BTC**.
 
 | Settled put | |
 |---|---|
-| Bitcoin covered | 40,689 sats |
+| Bitcoin covered | 20,316 sats |
 | Floor | 45,000 USD per BTC |
-| Strike locked | 18.31005 USDC |
-| Premium paid | 0.68 USDC |
-| Bitcoin payment (mainnet block 981905) | [c3716032](https://mempool.space/tx/c3716032670717cfbe459e2093a3130d75c825431e1ec6b9f8a9db30510928ba) |
-| Stellar payout of the strike | [cbb5e9a2](https://stellar.expert/explorer/testnet/tx/cbb5e9a221d5564740d102665f23412072e20b916bba899bdf3865b5c48cd4d6) |
+| Strike locked | 9.1422 USDC |
+| Premium paid | 0.34 USDC |
+| Bitcoin payment (mainnet block 982102) | [40b623ad](https://mempool.space/tx/40b623ad1af2eeccacdf81a4576019b35c0fd3484bd9dcbe0df36e26a596e685) |
+| Stellar payout of the strike | [da4f1443](https://stellar.expert/explorer/testnet/tx/da4f1443408d08b287588784ed59481afd55a5b701eb087b73515aa73801e385) |
 
 BTC was above the floor, so a real holder would have kept the coins. The run shows that settlement works.
 
-**On sale now, put 7:** 40,000 sats at a 45,000 USD floor, strike 18 USDC, premium 0.67 USDC. It is on sale until 2027-01-02 00:42 UTC and can be exercised up to Bitcoin block 982919. Its Bitcoin address is `bc1qky7w3kcnkawrfaap48yh0hvgxkkjjzn7squ5nq`, and we hold the key. **Do not send real bitcoin. The payout is test USDC with no value.** A purchase needs a header chain no more than 4 hours old: **Relay headers** in the app brings it up to date.
+**On sale now, put 3:** 40,000 sats at a 45,000 USD floor, strike 18 USDC, premium 0.66 USDC. It is on sale until 2027-01-03 05:38 UTC and can be exercised up to Bitcoin block 983117. Its Bitcoin address is `bc1q759gvk0yvppka3hqtuluyfs0s722n9pxf8ehmk`, and we hold the key. **Do not send real bitcoin. The payout is test USDC with no value.** A purchase needs a header chain no more than 4 hours old: **Relay headers** in the app brings it up to date.
 
 The premium is twice the Black-Scholes value of the put for a 7 day term, at the 30 day realized volatility (90%) and zero rate, rounded up to 0.01 USDC. The floor is 92% of spot rounded down to 500 USD. The writer chooses these numbers; the contract reads no price. All of them are in [deployments/testnet.json](deployments/testnet.json).
 
@@ -99,7 +99,7 @@ What the options venues ask for, from their own pages:
 | Bybit | 0.01 BTC | 483 USD | [instruments-info](https://api.bybit.com/v5/market/instruments-info?category=option&baseCoin=BTC), `minOrderQty` |
 | OKX | 0.01 BTC | 483 USD | [instruments](https://www.okx.com/api/v5/public/instruments?instType=OPTION&instFamily=BTC-USD), `minSz` times `ctMult` |
 
-A put settled here covered 22,107 sats, 45 times less than 0.01 BTC, with no exchange account: put 28 in the ladder below.
+A put settled here covered 20,316 sats, 49 times less than 0.01 BTC, with no exchange account: put 1 in the table above.
 
 ## The payment, then the payout
 
@@ -137,9 +137,9 @@ A desk that writes puts every day needs a key online. With a plain account that 
 | **Owner**, an ML-DSA-65 key (FIPS 204, post-quantum, CAP-87) | Everything: move USDC, sign a mandate, end it, hand the account over |
 | **Delegate**, any Stellar address (CAP-71) | Offer puts on the terms the owner signed, cancel an unsold offer, collect a credit |
 
-The mandate fixes the Bitcoin addresses, the highest price per bitcoin, the lowest premium, a budget, the last sale time and the last expiry block. The `puts` contract is unchanged and does not know any of this: it asks the writer to authorize, and the account answers.
+The mandate fixes the Bitcoin addresses, the highest price per bitcoin, the lowest premium, a budget, the last sale time and the last expiry block. The `puts` contract is unchanged and does not know any of this: it asks the writer to authorize, and the account answers. The owner key arrives with a proof of ownership over the key and the address of its `puts` contract, so a stranger cannot deploy the same code with your key, your proof and a `puts` contract of his own.
 
-**Someone who steals the delegate key can sell puts at the owner's own worst terms. They cannot send the USDC anywhere.** On testnet the delegate was refused a transfer, a mandate of its own, an unlisted address and a price above the ceiling. A mandate signed earlier and delivered late was refused as well. Play it yourself:
+**Someone who steals the delegate key can sell puts at the owner's own worst terms. They cannot send the USDC anywhere.** On testnet a key proof made for another `puts` contract was refused at deploy, and the delegate was refused a transfer, a mandate of its own, an unlisted address and a price above the ceiling. A mandate signed earlier and delivered late was refused as well. Play it yourself:
 
 ```sh
 (cd web && npm ci) && node ops/writer.mjs
@@ -149,14 +149,14 @@ It needs Node 24.8 or newer. It waits for nothing but a payment the contract has
 
 ### A ladder of floors in one signature
 
-Small holders need different sizes, floors and dates. One call, `offer`, puts them all on sale together, or none of them if one breaks a term. Each put keeps its whole strike locked and has its own Bitcoin address, so one payment never settles two. In the recorded run four puts went on sale under one delegate signature, for 9,360,560 instructions, and two holders were paid by two separate Bitcoin payments. Those payments are strangers' real mainnet transactions, not the holders'.
+Small holders need different sizes, floors and dates. One call, `offer`, puts them all on sale together, or none of them if one breaks a term. Each put keeps its whole strike locked and has its own Bitcoin address, so one payment never settles two. In the recorded run four puts went on sale under one delegate signature, for 9,367,263 instructions, and two holders were paid by two separate Bitcoin payments. Those payments are strangers' real mainnet transactions, not the holders'.
 
 | Put | Floor | Size | Last block | State when recorded |
 |---|---|---|---|---|
-| 28 | 44,000 USD per BTC | 22,107 sats | 983009 | Settled, payment [1c8d6b89](https://mempool.space/tx/1c8d6b89c55e94b726d74858c9563ccd0148fdfc8ca19ec427a00dd8c840893c), payout [0e8e8a73](https://stellar.expert/explorer/testnet/tx/0e8e8a73431d7bc5b599b569cb6e8dca7a1ebed2bc3a2a955f1045629f62f714) |
-| 29 | 42,000 USD per BTC | 31,239 sats | 984017 | Settled, payment [93121fad](https://mempool.space/tx/93121fad06b953a338117a86bb8460786b91f5230ff6c4fc6c2fbeac46a33705), payout [4cc6e95b](https://stellar.expert/explorer/testnet/tx/4cc6e95b9369e787b5271c70a699d74176798f4cb3767645b66249c41069d843) |
-| 30 | 40,000 USD per BTC | 40,000 sats | 986033 | On sale |
-| 31 | 44,000 USD per BTC | 20,000 sats | 983009 | Cancelled by the delegate |
+| 4 | 45,000 USD per BTC | 31,800 sats | 983123 | Settled, payment [fecfc643](https://mempool.space/tx/fecfc643aec874da8fcc54a35a24181da5607f141ffb8b1f9458a5cec050dca5), payout [61935bb8](https://stellar.expert/explorer/testnet/tx/61935bb81bff259b0fde2e752c4bc0991f42506bbdf8cc34ea1d0f93533072fe) |
+| 5 | 43,000 USD per BTC | 31,689 sats | 984131 | Settled, payment [29392747](https://mempool.space/tx/293927472ffca55cbf5f491c733f85a3804926d387f34466ee4f09784ac84d7e), payout [6cf3d559](https://stellar.expert/explorer/testnet/tx/6cf3d559ad2d0bd80d576ab89124cf908203a8c872bfdcd623e765fd6ec00344) |
+| 6 | 41,000 USD per BTC | 40,000 sats | 986147 | On sale |
+| 7 | 45,000 USD per BTC | 20,000 sats | 983123 | Cancelled by the delegate |
 
 Rules for an owner:
 
@@ -169,16 +169,31 @@ Rules for an owner:
 
 ## Measured costs
 
-Read on Stellar testnet with `ops/measure.sh`, 2026-12-28 10:29 UTC. The limit is 400,000,000 instructions per transaction. The headers are real mainnet headers.
+Read on Stellar testnet with `ops/measure.sh`, 2026-12-29 05:43 UTC. The limit is 400,000,000 instructions per transaction. The headers are real mainnet headers.
 
 | Call | Instructions | Share of the limit | Fee | Transaction |
 |---|---|---|---|---|
-| Relay 1 header | 1,271,700 | 0.3% | 0.0006 XLM | [14a87c40](https://stellar.expert/explorer/testnet/tx/14a87c40bc56b79f0249a2e62fee90eaf64b85c520ce0f4528683a4e07250cba) |
-| Relay 24 headers across a difficulty change | 5,086,862 | 1.3% | 0.3212 XLM | [6094340e](https://stellar.expert/explorer/testnet/tx/6094340ed6f04e7e3bc1d9feedd9d2807af8f88f17813b9d21b619fad8b2109f) |
-| Relay 144 headers, one day of Bitcoin | 21,145,835 | 5.3% | 2.8845 XLM | [e9d35638](https://stellar.expert/explorer/testnet/tx/e9d356382830615dfa03d64476bd9d2710a2d5645dbcbf2b65d81db16fd269b5) |
-| Prove a payment and pay the holder | 3,038,712 | 0.8% | 0.0489 XLM | [f82f72f1](https://stellar.expert/explorer/testnet/tx/f82f72f128128eb88eb94615944adad92a1581793b5b733f29e7e692d7f20126) |
+| Relay 1 header | 1,271,700 | 0.3% | 0.0006 XLM | [78dece19](https://stellar.expert/explorer/testnet/tx/78dece19c4ad93932ef57352e02e468471c2b85d06a56a302155ca69d08d39f1) |
+| Relay 24 headers across a difficulty change | 5,086,862 | 1.3% | 0.3440 XLM | [76c029bc](https://stellar.expert/explorer/testnet/tx/76c029bc080db75e3adf4c44d68c42aeddb25cdc26a8c63ac7715b14d06e727f) |
+| Relay 144 headers, one day of Bitcoin | 21,145,835 | 5.3% | 3.0891 XLM | [de3c7598](https://stellar.expert/explorer/testnet/tx/de3c7598a76c0e5ad6d1c663669e36a432993f8092b8674a11f3e7a70cbcc7c3) |
+| Prove a payment and pay the holder | 3,039,596 | 0.8% | 0.0522 XLM | [0d776191](https://stellar.expert/explorer/testnet/tx/0d776191932eaef82ac65ab50b28be1de43201926f6613190f3427ccea446a57) |
 
 **Blocks needed after the checkpoint:** every header up to the payment's block and 5 more, for 6 confirmations. A chain that starts one block before the payment needs 6 headers. Larger open totals ask for 6 more confirmations per 10,000 USDC of sold puts.
+
+## The first version
+
+The first version of Hardfloor stays on testnet, and its whole record stays in [deployments/first-version](deployments/first-version). Its contracts, with their own evidence:
+
+| First version | Address |
+|---|---|
+| Bitcoin headers | [CBV4F4E3K6DR6KC7JLI53NXE7PFZKKYKRQKRFL7O4EDA4SLMKFBNJ7HD](https://stellar.expert/explorer/testnet/contract/CBV4F4E3K6DR6KC7JLI53NXE7PFZKKYKRQKRFL7O4EDA4SLMKFBNJ7HD) |
+| Puts | [CDK7OWIQBUUQJWZJSACE4UOT76ANDX4JOJ2BMFJRBNAFLEE5R4CMFLN5](https://stellar.expert/explorer/testnet/contract/CDK7OWIQBUUQJWZJSACE4UOT76ANDX4JOJ2BMFJRBNAFLEE5R4CMFLN5) |
+| Writer account | [CB4SX6QQ5DYMH6ML2H4DHQGSQVWNDVWCOCCKHNHMS64UUNLZKW5Z5OHW](https://stellar.expert/explorer/testnet/contract/CB4SX6QQ5DYMH6ML2H4DHQGSQVWNDVWCOCCKHNHMS64UUNLZKW5Z5OHW) |
+
+| First version, what happened | Transaction |
+|---|---|
+| A stranger's payment in block 981,905 (40,689 sats), proved, holder paid 18.31005 USDC | [cbb5e9a2](https://stellar.expert/explorer/testnet/tx/cbb5e9a221d5564740d102665f23412072e20b916bba899bdf3865b5c48cd4d6), payment [c3716032](https://mempool.space/tx/c3716032670717cfbe459e2093a3130d75c825431e1ec6b9f8a9db30510928ba) |
+| A ladder of four puts, two settled by strangers' payments in block 981,996 | [0e8e8a73](https://stellar.expert/explorer/testnet/tx/0e8e8a73431d7bc5b599b569cb6e8dca7a1ebed2bc3a2a955f1045629f62f714) and [4cc6e95b](https://stellar.expert/explorer/testnet/tx/4cc6e95b9369e787b5271c70a699d74176798f4cb3767645b66249c41069d843) |
 
 ## Tests
 

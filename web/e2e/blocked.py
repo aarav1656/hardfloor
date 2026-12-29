@@ -11,12 +11,12 @@ SHOTS = os.environ.get("E2E_SHOTS", "/tmp")
 exec(open(os.path.join(os.environ.get("E2E_WEB", os.getcwd()), "e2e", "console.py")).read())
 
 PAGES = {
-    "/": ["40,689 sats", "18.31 USDC"],
-    "/proof": ["45,000 USD", "40,689 sats", "0.68 USDC", "18.31005 USDC"],
+    "/": ["20,316 sats", "9.14 USDC"],
+    "/proof": ["45,000 USD", "20,316 sats", "0.34 USDC", "9.1422 USDC"],
     "/try": ["Start the full run"],
     "/puts": ["45,000 USD", "40,000 sats"],
     "/puts/headers": ["Block the contract holds"],
-    "/writers": ["1,952 bytes, sha256", "USDC in the account", "44,000 USD"],
+    "/writers": ["1,952 bytes, sha256", "USDC in the account", "43,000 USD"],
 }
 
 new_tab("about:blank")

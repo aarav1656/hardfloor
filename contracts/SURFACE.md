@@ -191,17 +191,17 @@ Errors (`writer`, from 201). The host reports a refused signature as `Error(Auth
 
 Events: `["mandate_set", delegate]` data `{budget, valid_until}`, `["mandate_revoked"]`, `["owner_set"]`.
 
-## Measured costs (testnet, `ops/measure.sh`, 2026-12-28T10:29:16Z)
+## Measured costs (testnet, `ops/measure.sh`, 2026-12-29T05:43:32Z)
 
 The limit is 400,000,000 instructions per transaction. Headers are real mainnet headers; the batch of 24 crosses a retarget and the batch of 144 is one day of Bitcoin.
 
 | call | instructions | fee in XLM | transaction |
 |---|---|---|---|
-| submit, 1 header | 1,271,700 | 0.0006 | `14a87c40bc56b79f0249a2e62fee90eaf64b85c520ce0f4528683a4e07250cba` |
-| submit, 6 headers | 2,473,373 | 0.3208 | `350e33bd70501048263db33d301993de7599125c9e30427c99e2b7edc027c471` |
-| submit, 24 headers | 5,086,862 | 0.3212 | `6094340ed6f04e7e3bc1d9feedd9d2807af8f88f17813b9d21b619fad8b2109f` |
-| submit, 144 headers | 21,145,835 | 2.8845 | `e9d356382830615dfa03d64476bd9d2710a2d5645dbcbf2b65d81db16fd269b5` |
-| exercise | 3,038,712 | 0.0489 | `f82f72f128128eb88eb94615944adad92a1581793b5b733f29e7e692d7f20126` |
+| submit, 1 header | 1,271,700 | 0.0006 | `78dece19c4ad93932ef57352e02e468471c2b85d06a56a302155ca69d08d39f1` |
+| submit, 6 headers | 2,473,373 | 0.3436 | `5498f81ae0617278a859c48235a6b2f1eb7684e77fa63dfb3ad999661d8baf63` |
+| submit, 24 headers | 5,086,862 | 0.3440 | `76c029bc080db75e3adf4c44d68c42aeddb25cdc26a8c63ac7715b14d06e727f` |
+| submit, 144 headers | 21,145,835 | 3.0891 | `de3c7598a76c0e5ad6d1c663669e36a432993f8092b8674a11f3e7a70cbcc7c3` |
+| exercise | 3,039,596 | 0.0522 | `0d776191932eaef82ac65ab50b28be1de43201926f6613190f3427ccea446a57` |
 
 ## deployments/testnet.json
 

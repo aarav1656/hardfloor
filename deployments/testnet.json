@@ -196,5 +196,204 @@
       "expiry_height": 983117,
       "sell_by": 1798954710
     }
+  },
+  "writer_account": {
+    "id": "CBQ72KSA6EPJFR4KPQX43ZF5GR6G7PFT365NRHCIMVFE7UMKO4PPJOLI",
+    "wasm_hash": "842b9013391b9b88a0d8e5e3afd22f814f5e6745454b3ac31e98b3ffe2351e64",
+    "owner_key_sha256": "00767c247083dce8dd383b2e79878a5bd3dd35c021e230e10fe35ee2c2a09ade",
+    "delegate": "GB6BVGTFAX6KFQ33JVEEVLPGB6MH5LEUIBB6PH3W4EB2H6FSOUE4ICD4",
+    "holders": [
+      "GCWBESYOQPNNBZGWGQ4SXIK53XS565GZXWJNFVTL5RTCFMISHDRPKKY6",
+      "GB4NPVY6HEVCUOA3KLYUSFIFBSGPTBIUG6A7I6XZ3HDEH2ZYGJBGJXS3"
+    ],
+    "played_at": "2026-12-29T06:05:14.025Z",
+    "mandate": {
+      "budget": "700000000",
+      "max_price": "450000000000",
+      "min_premium_bps": 200,
+      "valid_until": 1798956251,
+      "last_expiry_height": 986147,
+      "seq": 0
+    },
+    "puts": {
+      "settled": [
+        4,
+        5
+      ],
+      "on_sale": 6,
+      "cancelled": 7,
+      "owner": 8
+    },
+    "payments": [
+      {
+        "txid": "fecfc643aec874da8fcc54a35a24181da5607f141ffb8b1f9458a5cec050dca5",
+        "height": 982110,
+        "value": 31800,
+        "address": "bc1qhwwgwy8pz9lcm6cwvg3964c8rzfkl25kcupuvw"
+      },
+      {
+        "txid": "293927472ffca55cbf5f491c733f85a3804926d387f34466ee4f09784ac84d7e",
+        "height": 982110,
+        "value": 31689,
+        "address": "bc1q934t4xz7l4ljrkrw8xl2mt4rt06327ap2w35jl"
+      }
+    ],
+    "payments_are": "real mainnet transactions by strangers, not by the holders",
+    "payout_txs": [
+      "61935bb81bff259b0fde2e752c4bc0991f42506bbdf8cc34ea1d0f93533072fe",
+      "6cf3d559ad2d0bd80d576ab89124cf908203a8c872bfdcd623e765fd6ec00344"
+    ],
+    "price": {
+      "at": "2026-12-29T06:04:11.827Z",
+      "sources": [
+        {
+          "url": "https://api.coinbase.com/v2/prices/BTC-USD/spot",
+          "usd": 49000.5
+        },
+        {
+          "url": "https://api.kraken.com/0/public/Ticker?pair=XBTUSD",
+          "usd": 48998.6
+        }
+      ],
+      "btc_usd": 49000,
+      "volatility_30d": 0.9019,
+      "floor_usd": 45000,
+      "premium_rule": "floor = 92% of spot rounded down to 500 USD; premium = 2 x the Black-Scholes put value at 30 day realized volatility and zero rate for the term to expiry, rounded up to 0.01 USDC",
+      "block_height": 982115
+    },
+    "steps": [
+      {
+        "step": "upload the writer account code",
+        "hash": "865cc57df6cee1aca133d78c9f8476f3797b402f2e978b095b21fecd9ef671a2",
+        "instructions": 14653811,
+        "tx_bytes": 15640
+      },
+      {
+        "step": "a key proof made for another puts contract does not install the key",
+        "refused": "Error(Crypto, InvalidInput)"
+      },
+      {
+        "step": "deploy the writer account, owned by an ML-DSA-65 key",
+        "hash": "695437d94f7c975959fa4500d761a6d813af8ae973bf9846084c29619558460a",
+        "instructions": 4832939,
+        "tx_bytes": 11188
+      },
+      {
+        "step": "payer trusts testnet USDC",
+        "hash": "397e213a6fcb2c3cb3a173aebd32dc2136d358fb2330d1e9fd80307ee82b450f"
+      },
+      {
+        "step": "payer buys 80 USDC with XLM on the DEX",
+        "hash": "c96df88ff979d473aee26c478d6f9c21f356f0b4b76675c62cf4fedc5fcb4f84"
+      },
+      {
+        "step": "the first holder trusts testnet USDC",
+        "hash": "801b5f33b797ad89378044f0fd5d3883a7e3629ea36a91385ee0e8e72a13fbbc"
+      },
+      {
+        "step": "the first holder buys 3 USDC with XLM on the DEX",
+        "hash": "7647ad2d47dc3e27253be70288d26b1e96c2624ce3dedf1f295c70d5d3bd5990"
+      },
+      {
+        "step": "the second holder trusts testnet USDC",
+        "hash": "143f6c2bb3781175cb6b6aea514deaca1f944c0b0fb484b61a0e3bf9b4476e71"
+      },
+      {
+        "step": "the second holder buys 3 USDC with XLM on the DEX",
+        "hash": "5b9763ce285a5ab85cb59e28640883fc328ab63581687358ebb96f9b3350d4da"
+      },
+      {
+        "step": "75 USDC moved into the account",
+        "hash": "c0b4dda94d405c58d15e022fad77658114262ad40c25c5fd548060bceb4fe8d8",
+        "instructions": 289658,
+        "tx_bytes": 744
+      },
+      {
+        "step": "another ML-DSA key signs the mandate",
+        "refused": "Error(Crypto, InvalidInput)"
+      },
+      {
+        "step": "the owner signs a mandate with ML-DSA-65",
+        "hash": "1598a76115d42128522dda8123292e230db08e93d7c1b11b526a53d10648b636",
+        "instructions": 4266577,
+        "tx_bytes": 4616
+      },
+      {
+        "step": "a mandate the owner signed earlier arrives late",
+        "refused": "Error(Contract, #211)"
+      },
+      {
+        "step": "a ladder with one address the owner did not list is refused whole",
+        "refused": "Error(Contract, #206)"
+      },
+      {
+        "step": "the delegate offers 4 puts with one signature",
+        "hash": "225122e305d4655c9cb225b48c58b009afb202f8367fdb2605056fb68c19a1d2",
+        "instructions": 9367263,
+        "tx_bytes": 3828
+      },
+      {
+        "step": "the delegate cancels put 7, the strike returns to the account",
+        "hash": "b8d23a4680b372a5392ae928a2fa928520d18f2fb05ee36f7e22773fcf6dfb67",
+        "instructions": 2702423,
+        "tx_bytes": 1168
+      },
+      {
+        "step": "the delegate sends the account's USDC to another account",
+        "refused": "Error(Contract, #204)"
+      },
+      {
+        "step": "the delegate writes itself a new mandate",
+        "refused": "Error(Contract, #204)"
+      },
+      {
+        "step": "the delegate offers above the owner's price",
+        "refused": "Error(Contract, #207)"
+      },
+      {
+        "step": "an account the owner did not name signs",
+        "refused": "Error(Contract, #203)"
+      },
+      {
+        "step": "the owner offers a put on an address outside the mandate, signed with ML-DSA-65",
+        "hash": "90f962b367157a877995e39bc79d11c5416fc7ca3cdc757095d17bfbed7ab0a0",
+        "instructions": 5387545,
+        "tx_bytes": 4872
+      },
+      {
+        "step": "the first holder buys put 4",
+        "hash": "38cc0e790bb66f53ced57df7c6b1030d69407ed02adc0ba214827ddfb37e6243",
+        "instructions": 1950018,
+        "tx_bytes": 1124
+      },
+      {
+        "step": "the second holder buys put 5",
+        "hash": "72199afe639671b64b681db45d875815405d07df5e70192df2e8f7e650c2b795",
+        "instructions": 1950018,
+        "tx_bytes": 1124
+      },
+      {
+        "step": "relay blocks 982110 to 982115",
+        "hash": "eab9e7a82ab686f739712889914f838e59161c64a55bd3f9c90916f74d3a447f",
+        "instructions": 2474288,
+        "tx_bytes": 1000
+      },
+      {
+        "step": "the payment for put 4 is used on put 5",
+        "refused": "Error(Contract, #115)"
+      },
+      {
+        "step": "a stranger's payment in block 982110 is proved, the holder of put 4 is paid",
+        "hash": "61935bb81bff259b0fde2e752c4bc0991f42506bbdf8cc34ea1d0f93533072fe",
+        "instructions": 3102122,
+        "tx_bytes": 2616
+      },
+      {
+        "step": "a stranger's payment in block 982110 is proved, the holder of put 5 is paid",
+        "hash": "6cf3d559ad2d0bd80d576ab89124cf908203a8c872bfdcd623e765fd6ec00344",
+        "instructions": 3080959,
+        "tx_bytes": 2584
+      }
+    ]
   }
 }
