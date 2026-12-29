@@ -283,7 +283,7 @@ export function Writers() {
               <DataRow key={s.step} className="md:h-auto">
                 <Cell wide className="font-medium md:w-[28%] md:align-top md:py-5">{name(s.step)}</Cell>
                 <Cell wide className="text-muted-foreground whitespace-normal md:align-top md:py-5">
-                  {contractCode(s.refused) !== null ? reason(s.refused) : 'The signature check turned it away: the key that signed is not the owner\'s key.'}
+                  {contractCode(s.refused) !== null ? reason(s.refused) : 'The signature check turned it away: this is not the owner key\'s signature for this call or this puts contract.'}
                   <span className="ml-2 font-mono text-[13px]">{contractCode(s.refused) !== null ? `error ${contractCode(s.refused)}` : s.refused}</span>
                 </Cell>
               </DataRow>

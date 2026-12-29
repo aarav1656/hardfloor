@@ -172,7 +172,7 @@ Rules:
 - `cancel` and `withdraw` keep working for the delegate after `valid_until`, until a revoke. The delegate can cancel offers the owner wrote.
 - To take back a signed mandate, revoke and sign a new one. Of two signed at the same `seq` the first on the ledger wins; after 211, read `mandate()` again.
 - A ladder of 35 puts fits one transaction. The next one passes the limit of 16,384 bytes of events, and the whole call fails with nothing written.
-- The owner key and its proof are public. The proof covers the `puts` address, so no one can deploy an account with your key and a `puts` of their own. Fund only an account whose id you deployed, or compare its code hash and `puts()` first.
+- The owner key and its proof are public. The proof covers the `puts` address, so no one can deploy this code with your key and a `puts` of their own. Fund only an account whose id you deployed, or compare its code hash and `puts()` first.
 - A revoke leaves offers on sale. Cancel them first.
 - `puts` counts a script and an outpoint once per writer address. List a Bitcoin address in one account only, or one payment pays out in each.
 - Sign `ADDRESS_V2` credentials (the default of stellar-sdk 17.4). They name the account. With the older `ADDRESS` kind, use one key per account.

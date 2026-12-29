@@ -46,6 +46,22 @@ const view = (id, ...args) =>
       "--network", "testnet", "--send=no", "--", ...args]),
   );
 
+/** Puts that stay on sale for at least four weeks, from one writer each, with the whole strike locked. */
+function longPuts({ written_at, header_tip, puts }) {
+  console.log("\nputs on sale for four weeks or more");
+  for (const r of puts) {
+    const p = view(record.puts.id, "put", "--id", String(r.id));
+    check(p.status === 0 || p.status === 1, `put ${r.id} is on sale or bought`, `status ${p.status}`);
+    check(p.writer === r.writer && p.btc_script === r.btc_script && String(p.sats) === String(r.sats) &&
+      String(p.strike) === r.strike && String(p.premium) === r.premium && p.expiry_height === r.expiry_height &&
+      String(p.sell_by) === String(r.sell_by), "its terms are as recorded", `${r.sats} sats, strike ${r.strike}, expiry block ${r.expiry_height}`);
+    check(p2wpkhAddress(r.btc_script) === r.btc_address, "its Bitcoin address matches the script", r.btc_address);
+    check(r.sell_by - Date.parse(written_at) / 1000 >= 28 * 86_400 && r.expiry_height - header_tip >= 4 * 1008,
+      "the sale window and the last block run at least four weeks",
+      `on sale until ${new Date(r.sell_by * 1000).toISOString()}, last block ${r.expiry_height}`);
+  }
+}
+
 async function main() {
   // demo.sh writes the last section only after every step has passed
   if (!record.demo) {
@@ -154,6 +170,7 @@ async function main() {
       `floor ${floor.toFixed(0)} USD per BTC, BTC ${price.btc_usd} USD`);
   }
 
+  if (record.long_puts) longPuts(record.long_puts);
   if (record.writer_account) await writerAccount(record.writer_account);
   if (path === "deployments/testnet.json") recordedFigures();
 

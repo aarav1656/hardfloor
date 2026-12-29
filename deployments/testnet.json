@@ -395,5 +395,55 @@
         "tx_bytes": 2584
       }
     ]
+  },
+  "long_puts": {
+    "written_at": "2026-12-29T06:52:50.171Z",
+    "header_tip": 982115,
+    "price": {
+      "at": "2026-12-29T06:52:34.165Z",
+      "sources": [
+        {
+          "url": "https://api.coinbase.com/v2/prices/BTC-USD/spot",
+          "usd": 48926.01
+        },
+        {
+          "url": "https://api.kraken.com/0/public/Ticker?pair=XBTUSD",
+          "usd": 48931.8
+        }
+      ],
+      "btc_usd": 48929,
+      "volatility_30d": 0.9019,
+      "floor_usd": 45000,
+      "premium_rule": "floor = 92% of spot rounded down to 500 USD; premium = 2 x the Black-Scholes put value at 30 day realized volatility and zero rate for the term to expiry, rounded up to 0.01 USDC",
+      "block_height": 982115
+    },
+    "puts": [
+      {
+        "id": 9,
+        "writer": "GDW5NSMKVLR4N4JLDTDWGCAVZRVDMWKYQ5O3JHPG7XNBJKGMCGQO5KNH",
+        "who": "demo writer",
+        "btc_address": "bc1q2rxmh43s2rv2nne8h03endsqtnmpdx29lz4s0g",
+        "btc_script": "001450cdbbd63050d8a9cf27bbe399b6005cf6169945",
+        "sats": 40000,
+        "strike": "180000000",
+        "premium": "24900000",
+        "sell_by": 1801032754,
+        "expiry_height": 986415,
+        "tx": "fb96cf182c6942578c4678b8c7dc5b8ee4d76aac962f2b80da02cd3bc18b2ad2"
+      },
+      {
+        "id": 10,
+        "writer": "CBQ72KSA6EPJFR4KPQX43ZF5GR6G7PFT365NRHCIMVFE7UMKO4PPJOLI",
+        "who": "writer account",
+        "btc_address": "bc1qzjffrfjwa5z0gdtqm8zc0qg49tr5fdkk79w5ks",
+        "btc_script": "0014149291a64eed04f43560d9c58781152ac744b6d6",
+        "sats": 30000,
+        "strike": "135000000",
+        "premium": "18700000",
+        "sell_by": 1801032754,
+        "expiry_height": 986415,
+        "tx": "4f44cee48cf3672b084fda7c3dec2913f53a1f7af506b529b533cb37928ca14c"
+      }
+    ]
   }
 }

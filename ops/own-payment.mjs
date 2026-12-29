@@ -8,6 +8,7 @@
 // Add --rehearsal to both to run the same code on a put whose address is a
 // stranger's, paid in a block the contract has not been given yet.
 //
+// It works on the first version of the contracts (deployments/first-version), where the put lives.
 // It never sends bitcoin. Exit 1: no payment the put accepts, nothing proven.
 // Exit 3: a payment is in the mempool, run again when it is mined.
 // Needs node 22 and stellar CLI 30. Keys only under .stellar/ (gitignored).
@@ -52,12 +53,12 @@ export function match(txs, put) {
 }
 
 const root = new URL("..", import.meta.url);
-const record = JSON.parse(readFileSync(new URL("deployments/testnet.json", root)));
+const record = JSON.parse(readFileSync(new URL("deployments/first-version/testnet.json", root)));
 const sleep = (s) => new Promise((ok) => setTimeout(ok, s * 1000));
 
 const rehearsal = process.argv.includes("--rehearsal");
 const dir = fileURLToPath(new URL(`.stellar/own-payment/${rehearsal ? "rehearsal" : "own"}`, root));
-const file = rehearsal ? `${dir}/record.json` : fileURLToPath(new URL("deployments/own-payment.json", root));
+const file = rehearsal ? `${dir}/record.json` : fileURLToPath(new URL("deployments/first-version/own-payment.json", root));
 
 /** Runs the stellar CLI with this run's own keys. Returns stdout and the hash of what it sent. */
 function stellar(...args) {
@@ -184,6 +185,7 @@ async function payments(addr) {
 
 async function settle() {
   assert(existsSync(file), `${file} is missing: run setup first`);
+  assert(existsSync(dir), `${dir} is missing: the keys of this put stay in the checkout that ran setup`);
   const own = JSON.parse(readFileSync(file));
   const put = view(own.puts, "put", "--id", String(own.put));
   assert.equal(put.btc_script, own.btc_script, "the put on chain pays another address");
