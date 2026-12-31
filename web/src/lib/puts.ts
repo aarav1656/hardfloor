@@ -34,6 +34,15 @@ export const i128 = (v: bigint) => nativeToScVal(v, { type: 'i128' });
 export const bytes = (b: Uint8Array) => nativeToScVal(b);
 const hashes = (list: Uint8Array[]) => xdr.ScVal.scvVec(list.map(bytes));
 
+/** An unsold put stops selling at `sell_by` and stays `Open` on the ledger. */
+export const onSale = (p: Put, now = Date.now() / 1000) => STATUS[p.status] === 'Open' && now <= Number(p.sell_by);
+
+/** The preferred put while it sells, else the one that sells longest, else the preferred one as it is. */
+export function featuredPut(puts: Put[], preferred: bigint, now = Date.now() / 1000) {
+  const open = puts.filter((p) => onSale(p, now)).sort((a, b) => Number(b.sell_by - a.sell_by));
+  return open.find((p) => p.id === preferred) ?? open[0] ?? puts.find((p) => p.id === preferred);
+}
+
 export const cashAsset = (d: Deployment) => {
   const [code, issuer] = d.cash.asset.split(':');
   return new Asset(code, issuer);

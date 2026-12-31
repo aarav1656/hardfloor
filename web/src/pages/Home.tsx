@@ -8,7 +8,7 @@ import { EXPLORER } from '../config.ts';
 import { DEPLOYMENT, RECORDED } from '../deployment.ts';
 import { usd } from '../lib/floor.ts';
 import { useBtcPrice } from '../lib/price.ts';
-import { STATUS, listPuts, money2 } from '../lib/puts.ts';
+import { STATUS, featuredPut, listPuts, money2, onSale } from '../lib/puts.ts';
 import { tipHeight } from '../lib/sources.ts';
 import { Link } from '../router.tsx';
 
@@ -37,10 +37,10 @@ export function Home() {
   }, []);
   const demo = DEPLOYMENT?.demo;
   const put = puts.find((p) => p.id === BigInt(demo?.put_exercised ?? -1));
-  const sale = puts.find((p) => p.id === BigInt(demo?.put_on_sale?.id ?? -1));
+  const sale = featuredPut(puts, BigInt(demo?.put_on_sale?.id ?? -1));
   if (!put || !sale || !demo?.payout_tx || !demo.price) return <Wrap className="py-24 text-bad">This build has no record of a finished put.</Wrap>;
   const payment = demo.payments[0];
-  const open = puts.filter((p) => STATUS[p.status] === 'Open');
+  const open = puts.filter((p) => onSale(p));
   const rows = [...open, ...puts.filter((p) => STATUS[p.status] === 'Exercised').reverse()].slice(0, 6);
   const proof = [
     {

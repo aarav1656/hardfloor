@@ -7,7 +7,7 @@ import { duration, floorUsd, nearMarket, usd } from '../lib/floor.ts';
 import { addressGate, buyGate, tipFreshness } from '../lib/gate.ts';
 import { type Price, useBtcPrice } from '../lib/price.ts';
 import {
-  type Put, STATUS, addr, cashAsset, contractTip, exerciseArgs, getPut, i128, listPuts, money, money2, relay, u32, u64, units, writeArgs,
+  type Put, STATUS, addr, cashAsset, contractTip, exerciseArgs, getPut, i128, listPuts, money, money2, onSale, relay, u32, u64, units, writeArgs,
 } from '../lib/puts.ts';
 import { differs } from '../lib/recorded.ts';
 import { assertUnused, blockHash, evidenceFor, tipHeight } from '../lib/sources.ts';
@@ -151,11 +151,11 @@ function Desk({ d, tab }: { d: Deployment; tab: View }) {
     return made;
   };
   const me = signer?.address;
-  const first = (p: Put) => STATUS[p.status] === 'Open' || (!!me && (p.writer === me || p.holder === me));
+  const first = (p: Put) => onSale(p, now) || (!!me && (p.writer === me || p.holder === me));
   const byFloor = (a: Put, b: Put) => floorUsd(b.strike, b.sats) - floorUsd(a.strike, a.sats) || Number(b.id - a.id);
   const main = shown?.filter(first).sort(byFloor);
   const earlier = shown?.filter((p) => !first(p)).sort(byFloor);
-  const current = shown?.find((p) => p.id === picked) ?? main?.find((p) => STATUS[p.status] === 'Open') ?? main?.[0] ?? earlier?.[0] ?? null;
+  const current = shown?.find((p) => p.id === picked) ?? main?.find((p) => onSale(p, now)) ?? main?.[0] ?? earlier?.[0] ?? null;
   const pick = (id: bigint) => {
     setPicked(id);
     // the ticket sits below the table: bring it into view
@@ -166,22 +166,22 @@ function Desk({ d, tab }: { d: Deployment; tab: View }) {
       variant="secondary"
       size="sm"
       data-select={String(p.id)}
-      aria-label={`${STATUS[p.status] === 'Open' && me !== p.writer ? 'Buy' : 'Details'} put ${p.id}`}
+      aria-label={`${onSale(p, now) && me !== p.writer ? 'Buy' : 'Details'} put ${p.id}`}
       className="max-md:w-full"
       onClick={() => pick(p.id)}
     >
-      {STATUS[p.status] === 'Open' && me !== p.writer ? 'Buy' : 'Details'}
+      {onSale(p, now) && me !== p.writer ? 'Buy' : 'Details'}
     </Button>
   );
 
-  const onSale = shown?.filter((p) => STATUS[p.status] === 'Open');
+  const selling = shown?.filter((p) => onSale(p, now));
   const locked = shown?.filter((p) => STATUS[p.status] === 'Open' || STATUS[p.status] === 'Sold').reduce((sum, p) => sum + p.strike, 0n);
   const btc = price && <Figure label="Bitcoin, reference price">{usd(price.usd)}</Figure>;
   const figures =
     tab === 'list' ? (
       <>
         {btc}
-        {onSale && <Figure label="Floors on sale">{onSale.length}</Figure>}
+        {selling && <Figure label="Floors on sale">{selling.length}</Figure>}
         {locked !== undefined && <Figure label="USDC locked">{money2(locked)}</Figure>}
         {chain && <Figure label="Latest Bitcoin block">{chain.publicTip.toLocaleString('en-US')}</Figure>}
       </>

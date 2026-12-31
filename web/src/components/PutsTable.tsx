@@ -2,14 +2,14 @@ import { Fragment, type ReactNode } from 'react';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { duration, floorUsd, usd } from '../lib/floor.ts';
-import { type Put, STATUS, money2 } from '../lib/puts.ts';
+import { type Put, STATUS, money2, onSale } from '../lib/puts.ts';
 import { Cell, DataRow, DataTable, Head, Status } from './site.tsx';
 import { TokenMark } from './Token.tsx';
 
 const LOOK = { Open: ['good', 'On sale'], Sold: ['warn', 'Sold'], Exercised: ['idle', 'Paid out'], Reclaimed: ['idle', 'Reclaimed'], Cancelled: ['idle', 'Cancelled'] } as const;
 
 export const PutStatus = ({ put }: { put: Put }) => {
-  const [tone, label] = LOOK[STATUS[put.status]];
+  const [tone, label] = STATUS[put.status] === 'Open' && !onSale(put) ? (['idle', 'Sale closed'] as const) : LOOK[STATUS[put.status]];
   return <Status tone={tone}>{label}</Status>;
 };
 
