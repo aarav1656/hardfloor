@@ -59,7 +59,7 @@ With BTC at 49,181 USD (Coinbase and Kraken, 2026-12-29 05:35 UTC, Bitcoin block
 
 BTC was above the floor, so a real holder would have kept the coins. The run shows that settlement works.
 
-**On sale now, put 3:** 40,000 sats at a 45,000 USD floor, strike 18 USDC, premium 0.66 USDC. It is on sale until 2027-01-03 05:38 UTC and can be exercised up to Bitcoin block 983117. Its Bitcoin address is `bc1q759gvk0yvppka3hqtuluyfs0s722n9pxf8ehmk`, and we hold the key. **Do not send real bitcoin. The payout is test USDC with no value.** A purchase needs a header chain no more than 4 hours old: **Relay headers** in the app brings it up to date.
+**Put 3, on sale until 2027-01-03 05:38 UTC:** 40,000 sats at a 45,000 USD floor, strike 18 USDC, premium 0.66 USDC. It can be exercised up to Bitcoin block 983117. Its Bitcoin address is `bc1q759gvk0yvppka3hqtuluyfs0s722n9pxf8ehmk`, and we hold the key. **Do not send real bitcoin. The payout is test USDC with no value.** A purchase needs a header chain no more than 4 hours old: **Relay headers** in the app brings it up to date.
 
 **On sale for four weeks and more, puts 9 and 10:** each stays on sale until 2027-01-27 06:52 UTC and can be exercised up to Bitcoin block 986415, about 29 days of Bitcoin blocks. Put 9 is written by the demo writer, 40,000 sats at a 45,000 USD floor, strike 18 USDC, premium 2.49 USDC, Bitcoin address `bc1q2rxmh43s2rv2nne8h03endsqtnmpdx29lz4s0g`. Put 10 is written by the writer account with the owner's ML-DSA-65 signature, 30,000 sats at the same floor, strike 13.5 USDC, premium 1.87 USDC, Bitcoin address `bc1qzjffrfjwa5z0gdtqm8zc0qg49tr5fdkk79w5ks`. Each holds its whole strike and we hold the key of each address.
 The premium is twice the Black-Scholes value of the put for a 7 day term, at the 30 day realized volatility (90%) and zero rate, rounded up to 0.01 USDC. The floor is 92% of spot rounded down to 500 USD. The writer chooses these numbers; the contract reads no price. All of them are in [deployments/testnet.json](deployments/testnet.json).
@@ -201,6 +201,8 @@ The first version of Hardfloor stays on testnet, and its whole record stays in [
 ```sh
 cargo test
 ```
+
+`cd web && npm test` covers the app: the address gate, the Bitcoin proof, the sale dates, the payment finder and the fallback between Bitcoin sources.
 
 Property tests cover the money rules of `puts` and of the writer account. `ops/mutate.sh` breaks one guard at a time and expects the tests to fail: [contracts/MUTATIONS.md](contracts/MUTATIONS.md) is its last output.
 
