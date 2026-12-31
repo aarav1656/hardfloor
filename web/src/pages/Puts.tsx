@@ -9,6 +9,7 @@ import { type Price, useBtcPrice } from '../lib/price.ts';
 import {
   type Put, STATUS, addr, cashAsset, contractTip, exerciseArgs, getPut, i128, listPuts, money, money2, onSale, relay, u32, u64, units, writeArgs,
 } from '../lib/puts.ts';
+import { type Payment, paymentFor } from '../lib/payment.ts';
 import { differs } from '../lib/recorded.ts';
 import { assertUnused, blockHash, evidenceFor, tipHeight } from '../lib/sources.ts';
 import { getTestUsdc, relayAccount, savedAccount, throwawayAccount } from '../lib/throwaway.ts';
@@ -487,6 +488,7 @@ function PutTicket({ p, d, chain, signer, busy, act, price, now, guest }: { pric
         {status === 'Sold' && (
           <form onSubmit={exercise} className="grid gap-3 border-t pt-5">
             <TestOnly />
+            <FindPayment p={p} onFound={setTxid} />
             <Label htmlFor={`tx${p.id}`}>Bitcoin txid of the payment</Label>
             <Input id={`tx${p.id}`} value={txid} onChange={(e) => setTxid(e.target.value)} spellCheck={false} autoComplete="off" required className="font-mono" />
             <Button variant="brand" size="lg" className="w-full" disabled={busy || !signer}>
@@ -497,6 +499,54 @@ function PutTicket({ p, d, chain, signer, busy, act, price, now, guest }: { pric
        </div>
       </div>
     </Ticket>
+  );
+}
+
+function paymentText(f: Payment, p: Put) {
+  switch (f.state) {
+    case 'none':
+      return `No payment to the address of this put yet. It counts if it is mined by block ${p.expiry_height}.`;
+    case 'mempool':
+      return `Payment seen, not in a block yet. It counts if it is mined by block ${p.expiry_height}.`;
+    case 'confirming':
+      return `Payment in block ${f.height}: ${f.have} of ${f.need} confirmations, about ${duration((f.need - f.have) * 600)} to go.`;
+    case 'ready':
+      return `Payment found in block ${f.height} with its confirmations. The txid is filled in: press Prove and pay the holder.`;
+    case 'late':
+      return `Payment mined in block ${f.height}, after the last block ${p.expiry_height}. It is not paid out.`;
+    case 'early':
+      return `The payment in block ${f.height} is older than the purchase and does not count.`;
+    case 'short':
+      return `${f.sats.toLocaleString('en-US')} sats arrived. This put needs ${p.sats.toLocaleString('en-US')} sats in one output.`;
+  }
+}
+
+/** Saves the holder the hunt for a txid and says how long is left to wait. */
+function FindPayment({ p, onFound }: { p: Put; onFound: (txid: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<{ tone: 'good' | 'warn' | 'bad'; text: string } | null>(null);
+
+  async function look() {
+    setBusy(true);
+    setSaid(null);
+    try {
+      const f = await paymentFor(p);
+      if (f.state === 'ready' || f.state === 'confirming') onFound(f.txid);
+      const tone = f.state === 'ready' ? 'good' : f.state === 'late' || f.state === 'short' || f.state === 'early' ? 'bad' : 'warn';
+      setSaid({ tone, text: paymentText(f, p) });
+    } catch (err) {
+      setSaid({ tone: 'bad', text: errorText(err) });
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="grid gap-3" aria-live="polite">
+      <Button type="button" variant="secondary" size="lg" className="w-full" disabled={busy} onClick={look}>
+        {busy ? 'Looking at the address...' : 'Find my payment'}
+      </Button>
+      {said && <Notice tone={said.tone}>{said.text}</Notice>}
+    </div>
   );
 }
 
