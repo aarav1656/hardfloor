@@ -37,10 +37,10 @@ const hashes = (list: Uint8Array[]) => xdr.ScVal.scvVec(list.map(bytes));
 /** An unsold put stops selling at `sell_by` and stays `Open` on the ledger. */
 export const onSale = (p: Put, now = Date.now() / 1000) => STATUS[p.status] === 'Open' && now <= Number(p.sell_by);
 
-/** The preferred put while it sells, else the one that sells longest, else the preferred one as it is. */
-export function featuredPut(puts: Put[], preferred: bigint, now = Date.now() / 1000) {
-  const open = puts.filter((p) => onSale(p, now)).sort((a, b) => Number(b.sell_by - a.sell_by));
-  return open.find((p) => p.id === preferred) ?? open[0] ?? puts.find((p) => p.id === preferred);
+/** The put that sells longest, the lowest id among equals; when nothing sells, the recorded one as it is. */
+export function featuredPut(puts: Put[], recorded: bigint, now = Date.now() / 1000) {
+  const open = puts.filter((p) => onSale(p, now)).sort((a, b) => Number(b.sell_by - a.sell_by || a.id - b.id));
+  return open[0] ?? puts.find((p) => p.id === recorded);
 }
 
 export const cashAsset = (d: Deployment) => {

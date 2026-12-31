@@ -2,7 +2,9 @@
 // Two puts that stay on sale for about 29 days, the length of Bitcoin's 4,320 block
 // buying limit allows. One is written by the demo writer, one by the writer account
 // with the owner's ML-DSA-65 signature, which is not bound by the mandate's end date.
-// Each holds its whole strike and has a Bitcoin address whose key we keep.
+// Each holds its whole strike and has a Bitcoin address whose key we keep. The premium
+// follows the listed ask for the same floor and month. A second run cancels the unsold
+// long puts of the record and writes them again at the new price.
 //
 //   node ops/long-puts.mjs <writer dir> <demo dir>    recorded in deployments/testnet.json
 //
@@ -13,7 +15,7 @@ import { createPrivateKey, sign } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { market, terms } from "./price.mjs";
+import { listed, listedTerms, market } from "./price.mjs";
 
 const root = new URL("..", import.meta.url);
 const sdk = createRequire(new URL("web/package.json", root))("@stellar/stellar-sdk");
@@ -23,7 +25,6 @@ const [writerDir, demoDir] = process.argv.slice(2);
 assert(writerDir && demoDir, "usage: node ops/long-puts.mjs <writer dir> <demo dir>");
 const file = new URL("deployments/testnet.json", root);
 const record = JSON.parse(readFileSync(file));
-assert(!record.long_puts, "the record already holds the long puts");
 const PUTS = record.puts.id;
 const CASH = record.cash.sac;
 const ACCOUNT = record.writer_account.id;
@@ -92,15 +93,25 @@ async function ownerSigned(fn, args) {
 }
 
 const tip = (await view(record.headers.id, "tip")).height;
-const price = { ...(await market()), block_height: tip };
+const spot = await market();
+const price = { ...spot, ...(await listed(spot.btc_usd, SALE_DAYS)), block_height: tip };
 const sellBy = Math.floor(Date.now() / 1000) + SALE_DAYS * DAY;
 const expiry = tip + BLOCKS;
 const cash = (who) => view(CASH, "balance", [addr(who)]);
-const bitcoin = (n) => JSON.parse(execFileSync("node", ["ops/btc-address.mjs", `${demoDir}/btc-long-${n}.key`], { cwd: root, encoding: "utf8" }));
+const bitcoin = (n) => JSON.parse(execFileSync("node", ["ops/btc-address.mjs", `${demoDir}/btc-long-${stamp}-${n}.key`], { cwd: root, encoding: "utf8" }));
 
+for (const old of record.long_puts?.puts ?? []) {
+  const id = [num(old.id, "u64")];
+  if ((await view(PUTS, "put", id)).status !== 0) continue;
+  const done = old.writer === ACCOUNT ? await send(payer, await ownerSigned("cancel", id)) : await send(eoa, invoke(PUTS, "cancel", id));
+  assert.equal((await view(PUTS, "put", id)).status, 4, `put ${old.id} is cancelled`);
+  console.log(`put ${old.id} cancelled, its strike is back with the writer, tx ${done.hash}`);
+}
+
+const stamp = Date.now();
 const long = [];
 for (const [n, who, sats] of [[1, "demo writer", 40_000], [2, "writer account", 30_000]]) {
-  const t = terms(price, sats, BLOCKS);
+  const t = listedTerms(price, sats);
   const btc = bitcoin(n);
   const writer = n === 1 ? eoa.publicKey() : ACCOUNT;
   const args = [addr(writer), num(t.sats, "u64"), num(t.strike, "i128"), num(t.premium, "i128"), bytes(btc.script), num(sellBy, "u64"), nativeToScVal(expiry, { type: "u32" })];

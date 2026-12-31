@@ -2,6 +2,7 @@
 // The contract reads no price: this only picks the numbers the writer asks.
 const FLOOR_OF_SPOT = 0.92;
 const MARGIN = 2;
+const LISTED_MARGIN_PCT = 10;
 export const PREMIUM_RULE =
   `floor = ${FLOOR_OF_SPOT * 100}% of spot rounded down to 500 USD; premium = ${MARGIN} x the Black-Scholes put value ` +
   "at 30 day realized volatility and zero rate for the term to expiry, rounded up to 0.01 USDC";
@@ -45,6 +46,32 @@ export async function market() {
     floor_usd: Math.floor((btc_usd * FLOOR_OF_SPOT) / 500) * 500,
     premium_rule: PREMIUM_RULE,
   };
+}
+
+/** A put near `days` days out as the largest options venue asks for it: floor at most 92% of spot. */
+export async function listed(btc_usd, days) {
+  const url = "https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=BTC&kind=option";
+  const floor_usd = Math.floor((btc_usd * FLOOR_OF_SPOT) / 1000) * 1000;
+  const until = Date.now() + days * 86_400_000;
+  const puts = (await json(url)).result
+    .map((r) => ({ ...r, parts: r.instrument_name.split("-") }))
+    .filter((r) => r.parts[3] === "P" && Number(r.parts[2]) === floor_usd && r.ask_price > 0)
+    .map((r) => ({ ...r, off: Math.abs(Date.parse(r.parts[1].replace(/^(\d+)([A-Z]+)(\d+)$/, "$1 $2 20$3 08:00 UTC")) - until) }))
+    .sort((a, b) => a.off - b.off);
+  if (!puts.length || puts[0].off > 4 * 86_400_000) throw new Error(`no listed put at ${floor_usd} USD about ${days} days out`);
+  const [r] = puts;
+  return {
+    floor_usd,
+    listed: { url, instrument: r.instrument_name, ask_btc: r.ask_price, underlying_usd: r.underlying_price },
+    ask_usd_per_btc: r.ask_price * r.underlying_price,
+    premium_rule: `floor = ${FLOOR_OF_SPOT * 100}% of spot rounded down to 1000 USD; premium = the listed ask plus ${LISTED_MARGIN_PCT}%, rounded up to 0.01 USDC`,
+  };
+}
+
+/** Strike and premium in 7 decimal USDC units for `sats` at the listed ask plus the writer's margin. */
+export function listedTerms({ floor_usd: k, ask_usd_per_btc: ask }, sats) {
+  const cents = Math.max(1, Math.ceil((ask * (100 + LISTED_MARGIN_PCT) * sats) / 1e8));
+  return { sats, strike: String((sats * k) / 10), premium: String(cents * 100_000) };
 }
 
 /** Standard normal distribution, Abramowitz and Stegun 26.2.17. */
