@@ -210,7 +210,7 @@ Property tests cover the money rules of `puts` and of the writer account. `ops/m
 
 **Run the web app:** `cd web && npm ci && npm run dev`
 
-**Keep the header chain fresh:** `node ops/relay.mjs` sends the contract every Bitcoin block it lacks from a new faucet account, and [a scheduled workflow](.github/workflows/relay.yml) runs it every hour, so a purchase is one transaction. `node ops/relay.mjs --check` reads the age without sending.
+**Keep the header chain fresh:** `node ops/relay.mjs` sends the contract every Bitcoin block it lacks from a new faucet account, and [a scheduled workflow](.github/workflows/relay.yml) runs it twice an hour, so a purchase is one transaction. `node ops/relay.mjs --check` reads the age without sending.
 
 `ops/demo.sh --replay` plays the story again on the contracts above. It waits for 7 new mainnet blocks, about 70 minutes.
 
