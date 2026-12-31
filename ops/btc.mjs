@@ -16,9 +16,10 @@ export const SOURCES = [
 const coolUntil = new Map();
 
 async function get(base, path, as) {
-  // a source that times out is asked last for the next two minutes
-  const res = await fetch(base + path, { signal: AbortSignal.timeout(30_000) }).catch((e) => {
-    coolUntil.set(base, Date.now() + 120_000);
+  // a source that does not answer is asked last for ten minutes, and said once
+  const res = await fetch(base + path, { signal: AbortSignal.timeout(8_000) }).catch((e) => {
+    if (!(coolUntil.get(base) > Date.now())) console.error(`${new URL(base).host} did not answer, using the other sources`);
+    coolUntil.set(base, Date.now() + 600_000);
     throw e;
   });
   if (res.status === 429) coolUntil.set(base, Date.now() + 120_000);
