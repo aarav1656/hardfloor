@@ -102,6 +102,8 @@ What the options venues ask for, from their own pages:
 
 A put settled here covered 20,316 sats, 49 times less than 0.01 BTC, with no exchange account: put 1 in the table above.
 
+On-chain option venues skip the account as well. They settle in cash on a price feed, as [Kairos](https://github.com/Teolhyn/kairos) does on Stellar testnet. Hardfloor buys the coins themselves at the floor: the holder pays real bitcoin to the writer, and the contract reads that payment from Bitcoin's own headers.
+
 ## The payment, then the payout
 
 1. **The writer locks USDC.** They name an amount of BTC, a strike, a premium, an expiry block and their own Bitcoin address.
