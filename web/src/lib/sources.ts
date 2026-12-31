@@ -1,5 +1,5 @@
 /**
- * Two independent public Bitcoin APIs that speak the same (Esplora) protocol.
+ * Independent public Bitcoin APIs that speak the same (Esplora) protocol.
  * Nothing they say is trusted: bytes are hashed and checked against proof of work in btc.ts,
  * and a block hash for a height is taken only when the sources that answer agree.
  */
@@ -8,25 +8,34 @@ import { type Evidence, buildEvidence, fromHex, parseHeader } from './btc.ts';
 export const SOURCES = [
   { name: 'mempool.space', api: 'https://mempool.space/api' },
   { name: 'blockstream.info', api: 'https://blockstream.info/api' },
+  { name: 'mempool.emzy.de', api: 'https://mempool.emzy.de/api' },
 ] as const;
 
 type Source = (typeof SOURCES)[number];
 
 // a source that says "too many requests" is left alone for ten minutes and the other one answers
 const coolingUntil = new Map<string, number>();
+// a source that did not connect in time is not waited for again while another one answers
+const silentUntil = new Map<string, number>();
+const silent = (s: Source) => Date.now() < (silentUntil.get(s.name) ?? 0);
+/** The sources to ask at once: all of them when every one is silent, so a lost connection does not stick. */
+const live = () => (SOURCES.every(silent) ? [...SOURCES] : SOURCES.filter((s) => !silent(s)));
 
 async function get(s: Source, path: string): Promise<string> {
   if (Date.now() < (coolingUntil.get(s.name) ?? 0)) throw new Error(`${s.name} is rate limiting`);
-  const res = await fetch(s.api + path, { signal: AbortSignal.timeout(20_000) });
+  const res = await fetch(s.api + path, { signal: AbortSignal.timeout(8_000) }).catch((err) => {
+    silentUntil.set(s.name, Date.now() + 120_000);
+    throw new Error(`${s.name} did not answer`, { cause: err });
+  });
   if (res.status === 429) coolingUntil.set(s.name, Date.now() + 600_000);
   if (!res.ok) throw new Error(`${s.name} answered ${res.status}`);
   return (await res.text()).trim();
 }
 
-/** First source that answers and passes `check`; the other is the fallback. */
+/** First source that answers and passes `check`; the others are the fallback, silent ones last. */
 export async function first<T>(path: string, check: (body: string) => T): Promise<T> {
   const failures: string[] = [];
-  for (const s of SOURCES) {
+  for (const s of [...SOURCES].sort((a, b) => Number(silent(a)) - Number(silent(b)))) {
     try {
       return check(await get(s, path));
     } catch (err) {
@@ -38,19 +47,19 @@ export async function first<T>(path: string, check: (body: string) => T): Promis
 
 /** The same path from every source. Throws when two answers differ or none arrive. */
 export async function agreed(path: string): Promise<{ body: string; from: string[] }> {
-  const answers = await Promise.allSettled(SOURCES.map(async (s) => ({ name: s.name, body: await get(s, path) })));
+  const answers = await Promise.allSettled(live().map(async (s) => ({ name: s.name, body: await get(s, path) })));
   const ok = answers.flatMap((a) => (a.status === 'fulfilled' ? [a.value] : []));
-  if (!ok.length) throw new Error('Neither Bitcoin data source answered. Try again.');
+  if (!ok.length) throw new Error('No Bitcoin data source answered. Try again.');
   if (ok.some((a) => a.body !== ok[0].body))
-    throw new Error('The two Bitcoin data sources disagree. A block is probably being replaced. Wait and try again.');
+    throw new Error('The Bitcoin data sources disagree. A block is probably being replaced. Wait and try again.');
   return { body: ok[0].body, from: ok.map((a) => a.name) };
 }
 
 /** Highest height both answering sources have, so a lagging one is not read as a disagreement. */
 export async function tipHeight(): Promise<number> {
-  const answers = await Promise.allSettled(SOURCES.map((s) => get(s, '/blocks/tip/height').then(Number)));
+  const answers = await Promise.allSettled(live().map((s) => get(s, '/blocks/tip/height').then(Number)));
   const ok = answers.flatMap((a) => (a.status === 'fulfilled' && Number.isSafeInteger(a.value) ? [a.value] : []));
-  if (!ok.length) throw new Error('Neither Bitcoin data source answered. Try again.');
+  if (!ok.length) throw new Error('No Bitcoin data source answered. Try again.');
   return Math.min(...ok);
 }
 
@@ -94,13 +103,13 @@ type AddressStats = { chain_stats: { tx_count: number }; mempool_stats: { tx_cou
  */
 export async function assertUnused(address: string) {
   const answers = await Promise.allSettled(
-    SOURCES.map(async (s) => {
+    live().map(async (s) => {
       const a = JSON.parse(await get(s, `/address/${address}`)) as AddressStats;
       return a.chain_stats.tx_count + a.mempool_stats.tx_count;
     }),
   );
   const counts = answers.flatMap((a) => (a.status === 'fulfilled' && Number.isSafeInteger(a.value) ? [a.value] : []));
-  if (!counts.length) throw new Error('Neither Bitcoin data source could check the address history. Try again.');
+  if (!counts.length) throw new Error('No Bitcoin data source could check the address history. Try again.');
   if (counts.some((n) => n > 0))
     throw new Error('That address already has Bitcoin history. Use a new address that has never received anything.');
 }

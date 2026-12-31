@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'react';
 
 const SOURCES = [
-  { name: 'mempool.space', url: 'https://mempool.space/api/v1/prices', read: (b: any) => Number(b?.USD) },
   { name: 'Coinbase', url: 'https://api.coinbase.com/v2/prices/BTC-USD/spot', read: (b: any) => Number(b?.data?.amount) },
+  { name: 'mempool.space', url: 'https://mempool.space/api/v1/prices', read: (b: any) => Number(b?.USD) },
 ];
 
 export type Price = { usd: number; source: string };

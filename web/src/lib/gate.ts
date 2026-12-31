@@ -11,7 +11,7 @@ export type GateInput = {
   now: number;
   maxTipAge: number;
   contractTip: { height: number; hash: string; time: number };
-  /** tip height both public Bitcoin sources have */
+  /** tip height the public Bitcoin sources have */
   publicTip: number;
   /** block hash the public sources give at the contract tip height, explorer order */
   publicHashAtContractTip: string;
@@ -30,7 +30,7 @@ export type BuyInput = {
   maxTipAge: number;
   minExpiryBlocks: number;
   contractTip: { height: number; time: number };
-  /** newest block both public sources have: where the contract's tip lands once it is brought up to date */
+  /** newest block the public sources have: where the contract's tip lands once it is brought up to date */
   publicTip?: number;
 };
 
