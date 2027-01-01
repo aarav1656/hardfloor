@@ -401,59 +401,59 @@
     ]
   },
   "long_puts": {
-    "written_at": "2027-01-01T05:30:34.985Z",
+    "written_at": "2027-01-01T08:06:46.199Z",
     "header_tip": 982579,
     "price": {
-      "at": "2027-01-01T05:30:12.006Z",
+      "at": "2027-01-01T08:06:14.144Z",
       "sources": [
         {
           "url": "https://api.coinbase.com/v2/prices/BTC-USD/spot",
-          "usd": 49078.82
+          "usd": 49357.01
         },
         {
           "url": "https://api.kraken.com/0/public/Ticker?pair=XBTUSD",
-          "usd": 49088.7
+          "usd": 49352.4
         }
       ],
-      "btc_usd": 49084,
+      "btc_usd": 49355,
       "volatility_30d": 0.9153,
       "floor_usd": 45000,
       "premium_rule": "floor = 92% of spot rounded down to 1000 USD; premium = the listed ask plus 10%, rounded up to 0.01 USDC",
       "listed": {
         "url": "https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=BTC&kind=option",
         "instrument": "BTC-29JAN27-45000-P",
-        "ask_btc": 0.031,
-        "underlying_usd": 49256.91
+        "ask_btc": 0.028,
+        "underlying_usd": 49516.52
       },
-      "ask_usd_per_btc": 1526.96421,
+      "ask_usd_per_btc": 1386.46256,
       "block_height": 982579
     },
     "puts": [
       {
-        "id": 14,
+        "id": 16,
         "writer": "GDW5NSMKVLR4N4JLDTDWGCAVZRVDMWKYQ5O3JHPG7XNBJKGMCGQO5KNH",
         "who": "demo writer",
-        "btc_address": "bc1q6e7l0fmhcu3ax97hdjjjean8nmvtr0wlrlram9",
-        "btc_script": "0014d67df7a777c723d317d76ca52cf6679ed8b1bddf",
+        "btc_address": "bc1qu4kh38vjeedu2ay9yf25hkz0vd0td3f83vjnty",
+        "btc_script": "0014e56d789d92ce5bc5748522554bd84f635eb6c527",
         "sats": 40000,
         "strike": "180000000",
-        "premium": "6800000",
-        "sell_by": 1801287012,
+        "premium": "6200000",
+        "sell_by": 1801296374,
         "expiry_height": 986879,
-        "tx": "bc3dabe63f102464c00ae587d8e031b96a21ef5e44c31f407a0e58504625e428"
+        "tx": "53d9bc34cceadec45e81bd8136d509d3cf2f22c8980f7dc62d7925d904dc6147"
       },
       {
-        "id": 15,
+        "id": 17,
         "writer": "CBQ72KSA6EPJFR4KPQX43ZF5GR6G7PFT365NRHCIMVFE7UMKO4PPJOLI",
         "who": "writer account",
-        "btc_address": "bc1q7rhzzc9ud0439yff9xa3v3975g4m50f8d2hf62",
-        "btc_script": "0014f0ee2160bc6beb12912929bb1644bea22bba3d27",
+        "btc_address": "bc1qtsnl6hrfjxs4wvjwegvqware2dhm47j5k9hkrv",
+        "btc_script": "00145c27fd5c6991a157324eca18077479536fbafa54",
         "sats": 30000,
         "strike": "135000000",
-        "premium": "5100000",
-        "sell_by": 1801287012,
+        "premium": "4600000",
+        "sell_by": 1801296374,
         "expiry_height": 986879,
-        "tx": "5b4251192c6692446a56de14874e886666920ab3f211ccf455d876a79b3d4bf1"
+        "tx": "2ab07d7a211c4d8f0d6e9a9796008f24581c246f426aade8097542629a5389c5"
       }
     ]
   }
