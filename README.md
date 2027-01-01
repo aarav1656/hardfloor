@@ -2,6 +2,8 @@
 
 **Live on Stellar testnet: https://hardfloor.vercel.app/**
 
+**Watch the demo:** https://www.youtube.com/watch?v=3yiXZDLUmfA
+
 ![The Hardfloor home page: a 45,000 USD floor for 40,000 sats, its payoff chart, a fee of 0.66 USDC and a payout of 18.00 USDC](docs/home-1440.png)
 
 **Lock in a dollar floor for your bitcoin. If the price drops, send the coins to the writer's own Bitcoin address, and a Stellar contract pays you the strike in USDC.**
