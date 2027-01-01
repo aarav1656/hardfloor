@@ -3,7 +3,7 @@
 // mainnet. No keys. Needs node 22, stellar CLI 30 and a local contract build.
 // Exit 1 on any mismatch.
 //
-//   node ops/verify.mjs [deployments/testnet.json]
+//   node ops/verify.mjs [deployments/testnet.json] [--code]   (--code: contract code only)
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -13,7 +13,7 @@ import { p2wpkhAddress } from "./btc-address.mjs";
 const HORIZON = "https://horizon-testnet.stellar.org";
 const root = new URL("..", import.meta.url);
 const CONTRACT_DIR = "target/wasm32v1-none/release";
-const path = process.argv[2] ?? "deployments/testnet.json";
+const path = process.argv.slice(2).find((a) => a !== "--code") ?? "deployments/testnet.json";
 const record = JSON.parse(readFileSync(new URL(path, root)));
 
 let failed = 0;
@@ -62,7 +62,42 @@ function longPuts({ written_at, header_tip, puts }) {
   }
 }
 
+/** The deployed bytes are committed in deployments/wasm/. builds.json names the host whose build they
+ *  are, and the hash of this source's build on hosts where the compiler's output differs. */
+function code() {
+  console.log("\ncontract code (compared with target/, built by: stellar contract build)");
+  const builds = JSON.parse(readFileSync(new URL("deployments/wasm/builds.json", root)));
+  const host = `${process.platform}-${process.arch}`;
+  const sha = (b) => createHash("sha256").update(b).digest("hex");
+  const w = record.writer_account;
+  for (const [name, id, file, hash] of [
+    ["headers", record.headers.id, "headers", record.headers.wasm_hash],
+    ["puts", record.puts.id, "puts", record.puts.wasm_hash],
+    ["drill puts", record.drill_puts.id, "puts", record.puts.wasm_hash],
+    ...(w ? [["writer account", w.id, "writer", w.wasm_hash]] : []),
+  ]) {
+    const deployed = sha(execFileSync("stellar", ["contract", "fetch", "--id", id, "--network", "testnet"], {
+      timeout: 120_000,
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 1 << 24,
+    }));
+    const kept = sha(readFileSync(new URL(`deployments/wasm/${file}.wasm`, root)));
+    check(deployed === kept && kept === hash, `${name} on chain is deployments/wasm/${file}.wasm`,
+      `deployed ${deployed.slice(0, 16)}`);
+    const local = sha(readFileSync(new URL(`${CONTRACT_DIR}/${file}.wasm`, root)));
+    const here = builds.other_hosts[host]?.[file];
+    if (here && local !== deployed) {
+      check(local === here, `${name} your build is the ${host} build of this source`, `local ${local.slice(0, 16)}`);
+      console.log(`note  ${name} is deployed from a ${builds.deployed_build} build, which ${host} does not reproduce byte for byte. CI on ${builds.deployed_build} compares it with the chain: ${builds.ci}`);
+    } else {
+      check(local === deployed, `${name} your build is the deployed code`,
+        `deployed ${deployed.slice(0, 16)} local ${local.slice(0, 16)}`);
+    }
+  }
+}
+
 async function main() {
+  if (process.argv.includes("--code")) return code();
   // demo.sh writes the last section only after every step has passed
   if (!record.demo) {
     check(false, `${path} is incomplete: ops/demo.sh is still running or stopped before the end`);
@@ -87,24 +122,7 @@ async function main() {
       `${name}: ${m.instructions} instructions, ${m.fee_charged_stroops} stroops`, m.hash);
   }
 
-  console.log("\ncontract code (compared with target/, built by: stellar contract build)");
-  for (const [name, id, file, hash] of [
-    ["headers", record.headers.id, "headers", record.headers.wasm_hash],
-    ["puts", record.puts.id, "puts", record.puts.wasm_hash],
-    ["drill puts", record.drill_puts.id, "puts", record.puts.wasm_hash],
-  ]) {
-    const local = createHash("sha256")
-      .update(readFileSync(new URL(`target/wasm32v1-none/release/${file}.wasm`, root)))
-      .digest("hex");
-    const fetched = execFileSync("stellar", ["contract", "fetch", "--id", id, "--network", "testnet"], {
-      timeout: 120_000,
-      stdio: ["ignore", "pipe", "pipe"],
-      maxBuffer: 1 << 24,
-    });
-    const deployed = createHash("sha256").update(fetched).digest("hex");
-    check(deployed === local && local === hash, `${name} deployed code is the local build`,
-      `deployed ${deployed.slice(0, 16)} local ${local.slice(0, 16)}`);
-  }
+  code();
 
   console.log("\nBitcoin (two public APIs, compared)");
   const { id: headers, checkpoint } = record.headers;
@@ -206,12 +224,6 @@ function recordedFigures() {
 async function writerAccount(w) {
   console.log("\nwriter account with a post-quantum owner and a limited delegate");
   const sum = (b) => createHash("sha256").update(b).digest("hex");
-  const local = sum(readFileSync(new URL(`${CONTRACT_DIR}/writer.wasm`, root)));
-  const deployed = sum(execFileSync("stellar", ["contract", "fetch", "--id", w.id, "--network", "testnet"], {
-    timeout: 120_000, stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 24,
-  }));
-  check(deployed === local && local === w.wasm_hash, "writer account deployed code is the local build",
-    `deployed ${deployed.slice(0, 16)} local ${local.slice(0, 16)}`);
   const owner = Buffer.from(view(w.id, "owner"), "hex");
   check(owner.length === 1952 && sum(owner) === w.owner_key_sha256, "its owner is the recorded ML-DSA-65 key", `${owner.length} bytes`);
 

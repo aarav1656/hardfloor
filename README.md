@@ -42,6 +42,8 @@ Check all of it without keys. The script reads every recorded transaction, compa
 stellar contract build && node ops/verify.mjs
 ```
 
+The deployed wasm is in [deployments/wasm](deployments/wasm). It is a macOS arm64 build, and CI rebuilds it from source on every push and matches it with the chain: [![wasm](https://github.com/aarav1656/hardfloor/actions/workflows/wasm.yml/badge.svg)](https://github.com/aarav1656/hardfloor/actions/workflows/wasm.yml)
+
 Every step, with the refused calls, is in [deployments/testnet.json](deployments/testnet.json).
 
 ## A floor near the market price

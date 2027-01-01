@@ -1,0 +1,9 @@
+{
+  "deployed_build": "darwin-arm64",
+  "ci": "https://github.com/aarav1656/hardfloor/actions/workflows/wasm.yml",
+  "other_hosts": {
+    "linux-x64": {
+      "headers": "aaeba943ba28085ee3b1a5a62798d6680fe1970a4ce18fd0aa1490a5bed6a67b"
+    }
+  }
+}
